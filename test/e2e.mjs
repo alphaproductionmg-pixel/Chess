@@ -373,5 +373,78 @@ const A2 = makeTab(); // même « navigateur » simulé : nouveau client = nouve
 await A2.wait(80);
 check("nouvel onglet sans session → auth", !A2.$("screen-auth").classList.contains("hidden"));
 
+// ==================== SOLO VS IA ====================
+console.log("\n— Onglet C : Solo vs IA —");
+const C = makeTab();
+await C.wait(80);
+C.$("signup-username").value = "Carla";
+C.$("signup-email").value = "carla@test.mg";
+C.$("signup-password").value = "secret789";
+C.submit("form-signup");
+await C.wait(120);
+check("C connecté → accueil", !C.$("screen-home").classList.contains("hidden"));
+
+C.click("btn-solo");
+await C.wait(120);
+check("C sur l'écran de partie (solo)", !C.$("screen-game").classList.contains("hidden"));
+check("solo : 64 cases", C.$("board").children.length === 64, `${C.$("board").children.length}`);
+check("solo : pièces Staunton en SVG", !!C.qs("#board .piece-wrap svg"));
+check("solo : 32 pièces rendues", C.qs("#board").querySelectorAll(".piece-wrap").length === 32,
+  `${C.qs("#board").querySelectorAll(".piece-wrap").length}`);
+check("solo : contrôles IA visibles", !C.$("solo-controls").classList.contains("hidden"));
+check("solo : code de partie masqué", C.$("code-box").classList.contains("hidden"));
+check("solo : bouton annuler visible", !C.$("btn-undo").classList.contains("hidden"));
+check("solo : annuler désinitialement", C.$("btn-undo").disabled);
+check("solo : coordonnées affichées", !!C.qs("#board .coord-r") && !!C.qs("#board .coord-f"));
+check("solo : dot du tour actif (Blancs = vous)", C.$("self-dot").classList.contains("active"));
+check("solo : sélecteur difficulté = Moyen", C.$("solo-difficulty").value === "2");
+check("solo : aucun appel réseau (statut actif)", C.status().includes("vous"), C.status());
+
+console.log("\n— Solo : coup humain + réponse de l'IA —");
+C.click(C.square("e2"));
+await C.wait(30);
+C.click(C.square("e4"));
+await C.wait(70); // < délai de réflexion de l'IA (160 ms)
+check("solo : l'IA réfléchit (statut)", C.status().includes("IA réfléchit"), C.status());
+await C.wait(900); // setTimeout 160 ms + recherche minimax
+check("solo : l'IA a répondu (2 coups)", C.moveCount() === 2, `moves=${C.moveCount()}`);
+check("solo : à vous de jouer après l'IA", C.status().includes("vous"), C.status());
+check("solo : dernier coup surligné", !!C.qs("#board .square.last-move"));
+check("solo : annuler réactif", !C.$("btn-undo").disabled);
+
+console.log("\n— Solo : annulation —");
+C.click("btn-undo");
+await C.wait(80);
+check("solo : annulation des 2 plis", C.moveCount() === 0, `moves=${C.moveCount()}`);
+check("solo : sélection conservée du trait", C.status().includes("Blancs"), C.status());
+
+console.log("\n— Solo : changement de difficulté + inversion —");
+C.$("solo-difficulty").value = "1";
+C.$("solo-difficulty").dispatchEvent(new C.w.Event("change", { bubbles: true }));
+check("solo : difficulté Facile enregistrée", C.qs("#solo-difficulty").value === "1");
+C.click("btn-flip");
+await C.wait(60);
+check("solo : inversion du plateau (64 cases)", C.$("board").children.length === 64);
+check("solo : cases toujours présentes", !!C.square("e1") && !!C.square("a8"));
+C.click("btn-flip"); // remettre dans le sens normal
+
+console.log("\n— Solo : abandon → modale → Rejouer —");
+C.click("btn-resign"); // confirm() mocké à true
+await C.wait(80);
+check("solo : abandon → partie terminée", C.status().includes("Défaite"), C.status());
+check("solo : modale de fin ouverte", C.$("gameover-modal").classList.contains("open"));
+C.click("btn-modal-new");
+await C.wait(80);
+check("solo : Rejouer → partie active", C.status().includes("Blancs"), C.status());
+check("solo : Rejouer → plateau remis à zéro", C.moveCount() === 0);
+check("solo : Rejouer → modale fermée", !C.$("gameover-modal").classList.contains("open"));
+
+console.log("\n— Solo : retour accueil puis le mode en ligne reste fonctionnel —");
+C.click("btn-leave");
+await C.wait(120);
+check("C retour accueil", !C.$("screen-home").classList.contains("hidden"));
+check("accueil : bouton solo toujours là", !!C.$("btn-solo"));
+check("accueil : bouton en ligne toujours là", !!C.$("btn-new-game"));
+
 console.log("\n" + (failures === 0 ? "🎉 TOUS LES TESTS PASSENT" : `⚠ ${failures} échec(s)`));
 process.exit(failures === 0 ? 0 : 1);

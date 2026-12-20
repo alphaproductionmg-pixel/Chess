@@ -15,6 +15,12 @@ Jeu d'échecs en ligne complet : comptes utilisateurs, parties multijoueur en te
 
 Identité : logo **α**, favicon `favicon.svg`, titre **α Chess**.
 
+## Modes de jeu
+
+- **En ligne** — créez une partie, partagez le code à 6 caractères, l'adversaire rejoint ; les coups se synchronisent en temps réel (Supabase Realtime). Abandon, historique et stats.
+- **Solo vs IA** — partie 100 % locale (aucun appel réseau) contre une IA minimax + alpha-beta (tables de positionnement) au choix : **Facile / Moyen / Difficile**. On inverse son côté, on annule (2 plis), on abandonne, on rejoue.
+- **Plateau** — présentation inspirée de `chiquier_analyse` : pièces **Staunton en SVG inline** (12 pièces, zéro dépendance), cases claires/foncées avec dernier coup surligné, indicateurs de coups légaux (point / anneau de capture), coordonnées, glisser-déposer souris **et** tactile, barres de joueurs avec pièces capturées et point de tour.
+
 ## Lancer en local
 
 ```bash
@@ -29,7 +35,7 @@ Aucun build requis : `index.html` charge `config.js`, `vendor/supabase.js` (UMD)
 ```
 index.html        # UI (auth, accueil, partie)
 style.css         # thème sombre + or, responsive mobile/PC
-app.js            # logique : auth, parties, Realtime, plateau
+app.js            # logique : auth, parties, Realtime, plateau, mode Solo vs IA
 config.js         # SUPABASE_URL + clé anon (publique uniquement)
 favicon.svg       # logo α
 vendor/supabase.js  # supabase-js v2 (vendorisé)
