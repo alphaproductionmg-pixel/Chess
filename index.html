@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>α Chess</title>
+  <meta name="description" content="α Chess — jeu d'échecs en ligne avec comptes, parties en temps réel et historique." />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand" id="brand-home" title="Accueil">
+      <span class="brand-alpha">α</span><span class="brand-name">Chess</span>
+    </div>
+    <nav id="topnav" class="topnav hidden">
+      <button class="nav-btn" id="btn-home">🏠 Accueil</button>
+      <span class="nav-user" id="nav-user"></span>
+      <button class="nav-btn ghost" id="btn-logout">Déconnexion</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- ============ AUTH ============ -->
+    <section id="screen-auth" class="screen hidden">
+      <div class="auth-card card">
+        <div class="auth-logo">α</div>
+        <h1>Bienvenue sur <em>α Chess</em></h1>
+        <p class="muted">Jouez aux échecs en ligne, gratuitement.</p>
+
+        <div class="tabs">
+          <button class="tab active" data-tab="login">Connexion</button>
+          <button class="tab" data-tab="signup">Inscription</button>
+        </div>
+
+        <form id="form-login" class="auth-form">
+          <label>E-mail
+            <input type="email" id="login-email" required autocomplete="email" placeholder="vous@exemple.com" />
+          </label>
+          <label>Mot de passe
+            <input type="password" id="login-password" required autocomplete="current-password" placeholder="••••••••" />
+          </label>
+          <button type="submit" class="btn primary block">Se connecter</button>
+        </form>
+
+        <form id="form-signup" class="auth-form hidden">
+          <label>Pseudo
+            <input type="text" id="signup-username" required minlength="3" maxlength="24" autocomplete="username" placeholder="Magnus" />
+          </label>
+          <label>E-mail
+            <input type="email" id="signup-email" required autocomplete="email" placeholder="vous@exemple.com" />
+          </label>
+          <label>Mot de passe
+            <input type="password" id="signup-password" required minlength="6" autocomplete="new-password" placeholder="6 caractères minimum" />
+          </label>
+          <button type="submit" class="btn primary block">Créer mon compte</button>
+        </form>
+
+        <p id="auth-error" class="form-error hidden"></p>
+      </div>
+    </section>
+
+    <!-- ============ ACCUEIL ============ -->
+    <section id="screen-home" class="screen hidden">
+      <div class="home-grid">
+        <div class="card play-card">
+          <h2>♟ Jouer</h2>
+          <button class="btn primary big" id="btn-new-game">➕ Nouvelle partie</button>
+          <div class="divider">ou rejoindre une partie</div>
+          <div class="join-row">
+            <input type="text" id="join-code" placeholder="Code (ex. A1B2C3)" maxlength="12"
+                   autocapitalize="characters" spellcheck="false" />
+            <button class="btn" id="btn-join">Rejoindre</button>
+          </div>
+          <p id="home-error" class="form-error hidden"></p>
+          <p id="home-info" class="form-info hidden"></p>
+        </div>
+
+        <div class="card stats-card">
+          <h2>📊 Mon profil</h2>
+          <div class="stats-row"><span>Pseudo</span><strong id="stat-username">—</strong></div>
+          <div class="stats-row"><span>Victoires</span><strong id="stat-wins">0</strong></div>
+          <div class="stats-row"><span>Défaites</span><strong id="stat-losses">0</strong></div>
+          <div class="stats-row"><span>Nulles</span><strong id="stat-draws">0</strong></div>
+          <div class="stats-row"><span>Parties jouées</span><strong id="stat-total">0</strong></div>
+        </div>
+      </div>
+
+      <div class="card history-card">
+        <h2>📜 Historique des parties</h2>
+        <div id="history-list" class="history-list">
+          <p class="muted">Aucune partie pour l'instant.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ PARTIE ============ -->
+    <section id="screen-game" class="screen hidden">
+      <div class="game-layout">
+        <div class="board-side">
+          <div class="player-bar" id="opponent-bar">
+            <span class="player-name" id="opponent-name">Adversaire…</span>
+            <span class="player-color" id="opponent-color"></span>
+          </div>
+
+          <div id="board" class="board"></div>
+
+          <div class="player-bar" id="self-bar">
+            <span class="player-name" id="self-name">Vous</span>
+            <span class="player-color" id="self-color"></span>
+          </div>
+
+          <p id="game-status" class="game-status">En attente d'adversaire…</p>
+        </div>
+
+        <aside class="side-panel card">
+          <div class="code-box">
+            <span class="muted">Code de la partie</span>
+            <div class="code-line">
+              <strong id="game-code">——————</strong>
+              <button class="btn tiny" id="btn-copy-code" title="Copier">📋</button>
+            </div>
+          </div>
+          <h3>Coups</h3>
+          <ol id="move-list" class="move-list"></ol>
+          <div class="panel-actions">
+            <button class="btn danger" id="btn-resign">🏳 Abandonner</button>
+            <button class="btn ghost" id="btn-leave">Quitter</button>
+          </div>
+          <p id="game-error" class="form-error hidden"></p>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="config.js"></script>
+  <script src="vendor/supabase.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
