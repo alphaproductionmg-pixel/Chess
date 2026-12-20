@@ -1,5 +1,5 @@
 // α Chess — application (front-end)
-import { Chess } from "./vendor/chess.js";
+import { Chess } from "https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js";
 
 const { createClient } = window.supabase;
 const cfg = window.APP_CONFIG;
