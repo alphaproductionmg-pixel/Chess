@@ -2,6 +2,8 @@
 
 Jeu d'échecs en ligne complet : comptes utilisateurs, parties multijoueur en temps réel, historique.
 
+**🟢 En ligne : https://alpha-chess.vercel.app** · Dépôt : https://github.com/alphaproductionmg-pixel/Chess
+
 ## Stack (100 % gratuite)
 
 | Couche | Techno |
