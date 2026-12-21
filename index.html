@@ -4,70 +4,146 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>α Chess</title>
-  <meta name="description" content="α Chess — jeu d'échecs en ligne avec comptes, parties en temps réel et historique." />
+  <meta name="description" content="α Chess — jeu d'échecs en ligne avec comptes, parties en temps réel, exercices et analyse." />
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <link rel="stylesheet" href="style.css" />
 </head>
-<body>
+<body data-theme="classic" data-contrast="normal">
+
+  <!-- ============ AUTH ============ -->
+  <section id="screen-auth" class="screen hidden">
+    <div class="auth-card card">
+      <div class="auth-logo">α</div>
+      <h1>Bienvenue sur <em>α Chess</em></h1>
+      <p class="muted">Jouez aux échecs en ligne, gratuitement.</p>
+
+      <div class="tabs">
+        <button class="tab active" data-tab="login">Connexion</button>
+        <button class="tab" data-tab="signup">Inscription</button>
+      </div>
+
+      <form id="form-login" class="auth-form">
+        <label>E-mail
+          <input type="email" id="login-email" required autocomplete="email" placeholder="vous@exemple.com" />
+        </label>
+        <label>Mot de passe
+          <input type="password" id="login-password" required autocomplete="current-password" placeholder="••••••••" />
+        </label>
+        <button type="submit" class="btn primary block">Se connecter</button>
+      </form>
+
+      <form id="form-signup" class="auth-form hidden">
+        <label>Pseudo
+          <input type="text" id="signup-username" required minlength="3" maxlength="24" autocomplete="username" placeholder="Magnus" />
+        </label>
+        <label>E-mail
+          <input type="email" id="signup-email" required autocomplete="email" placeholder="vous@exemple.com" />
+        </label>
+        <label>Mot de passe
+          <input type="password" id="signup-password" required minlength="6" autocomplete="new-password" placeholder="6 caractères minimum" />
+        </label>
+        <button type="submit" class="btn primary block">Créer mon compte</button>
+      </form>
+
+      <p id="auth-error" class="form-error hidden"></p>
+    </div>
+  </section>
+
+  <!-- ============ BARRE HAUTE ============ -->
   <header class="topbar">
+    <button id="mobile-menu-btn" class="nav-btn" title="Menu">☰</button>
     <div class="brand" id="brand-home" title="Accueil">
       <span class="brand-alpha">α</span><span class="brand-name">Chess</span>
     </div>
     <nav id="topnav" class="topnav hidden">
-      <button class="nav-btn" id="btn-home">🏠 Accueil</button>
       <span class="nav-user" id="nav-user"></span>
-      <button class="nav-btn ghost" id="btn-logout">Déconnexion</button>
     </nav>
   </header>
 
-  <main>
-    <!-- ============ AUTH ============ -->
-    <section id="screen-auth" class="screen hidden">
-      <div class="auth-card card">
-        <div class="auth-logo">α</div>
-        <h1>Bienvenue sur <em>α Chess</em></h1>
-        <p class="muted">Jouez aux échecs en ligne, gratuitement.</p>
+  <!-- ============ COQUE (sidebar + vues) ============ -->
+  <div id="appShell" class="app-shell hidden">
+    <aside id="nav-sidebar" class="nav-sidebar">
+      <nav class="nav-links">
+        <button class="nav-btn active" data-view="home" id="btn-home"><span class="nav-icon">🏠</span> Menu Principal</button>
+        <button class="nav-btn" data-view="setup"><span class="nav-icon">⏱️</span> Mode &amp; Cadence</button>
+        <button class="nav-btn" data-view="game"><span class="nav-icon">♟️</span> Échiquier</button>
+        <button class="nav-btn" data-view="academy"><span class="nav-icon">🎓</span> Académie</button>
+        <button class="nav-btn" data-view="settings"><span class="nav-icon">⚙️</span> Paramètres</button>
+      </nav>
+      <div class="profile-mini">
+        <div class="profile-row">
+          <div id="sidebar-avatar" class="avatar-circle">J</div>
+          <div class="profile-meta">
+            <div id="sidebar-name" class="profile-name">Joueur</div>
+            <div id="sidebar-sub" class="profile-sub">0 partie</div>
+          </div>
+        </div>
+        <button id="btn-logout" class="btn tiny ghost">Déconnexion</button>
+      </div>
+    </aside>
 
-        <div class="tabs">
-          <button class="tab active" data-tab="login">Connexion</button>
-          <button class="tab" data-tab="signup">Inscription</button>
+    <main class="main-area">
+
+      <!-- ============ MENU PRINCIPAL ============ -->
+      <section id="screen-home" class="screen hidden">
+        <div class="view-header">
+          <h1 id="welcome-title">Bienvenue !</h1>
+          <p id="welcome-sub">Prêt pour votre prochaine partie ou une session tactique ?</p>
         </div>
 
-        <form id="form-login" class="auth-form">
-          <label>E-mail
-            <input type="email" id="login-email" required autocomplete="email" placeholder="vous@exemple.com" />
-          </label>
-          <label>Mot de passe
-            <input type="password" id="login-password" required autocomplete="current-password" placeholder="••••••••" />
-          </label>
-          <button type="submit" class="btn primary block">Se connecter</button>
-        </form>
+        <div class="stats-strip">
+          <div class="stat-card">
+            <div class="stat-label">Victoires</div>
+            <div id="stat-wins" class="stat-value">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Défaites</div>
+            <div id="stat-losses" class="stat-value">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Nulles</div>
+            <div id="stat-draws" class="stat-value">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Parties jouées</div>
+            <div id="stat-total" class="stat-value">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Exercices réussis</div>
+            <div id="stat-puzzles" class="stat-value">0 / 200</div>
+          </div>
+        </div>
 
-        <form id="form-signup" class="auth-form hidden">
-          <label>Pseudo
-            <input type="text" id="signup-username" required minlength="3" maxlength="24" autocomplete="username" placeholder="Magnus" />
-          </label>
-          <label>E-mail
-            <input type="email" id="signup-email" required autocomplete="email" placeholder="vous@exemple.com" />
-          </label>
-          <label>Mot de passe
-            <input type="password" id="signup-password" required minlength="6" autocomplete="new-password" placeholder="6 caractères minimum" />
-          </label>
-          <button type="submit" class="btn primary block">Créer mon compte</button>
-        </form>
+        <div class="quick-grid">
+          <button class="quick-card" id="btn-new-game">
+            <span class="qc-icon" style="background:rgba(16,185,129,0.16);color:var(--emerald);">🌐</span>
+            <h3>Nouvelle partie en ligne</h3>
+            <p>Créez une partie, partagez le code et affrontez un adversaire en temps réel.</p>
+          </button>
+          <button class="quick-card" id="btn-solo">
+            <span class="qc-icon" style="background:rgba(56,189,248,0.16);color:#38bdf8;">🤖</span>
+            <h3>Solo vs IA</h3>
+            <p>Partie 100 % locale contre l'IA : Facile, Moyen ou Difficile.</p>
+          </button>
+          <button class="quick-card" data-goto="setup">
+            <span class="qc-icon" style="background:rgba(245,158,11,0.16);color:var(--amber);">⏱️</span>
+            <h3>Mode &amp; Cadence</h3>
+            <p>Configurez le mode, votre couleur et la cadence avant de lancer l'échiquier.</p>
+          </button>
+          <button class="quick-card" data-goto="academy">
+            <span class="qc-icon" style="background:rgba(168,85,247,0.16);color:#c084fc;">🎓</span>
+            <h3>Académie</h3>
+            <p>Parcours débutant en 12 leçons, contrôle de connaissances et 200 exercices classés.</p>
+          </button>
+          <button class="quick-card" data-goto="settings">
+            <span class="qc-icon" style="background:rgba(148,163,184,0.16);color:#cbd5e1;">⚙️</span>
+            <h3>Paramètres</h3>
+            <p>Thème de l'échiquier, contraste, coordonnées, indicateurs et sons.</p>
+          </button>
+        </div>
 
-        <p id="auth-error" class="form-error hidden"></p>
-      </div>
-    </section>
-
-    <!-- ============ ACCUEIL ============ -->
-    <section id="screen-home" class="screen hidden">
-      <div class="home-grid">
-        <div class="card play-card">
-          <h2>♟ Jouer</h2>
-          <button class="btn primary big" id="btn-new-game">➕ Nouvelle partie en ligne</button>
-          <button class="btn big" id="btn-solo" style="margin-top:10px;">🤖 Solo vs IA</button>
-          <div class="divider">ou rejoindre une partie en ligne</div>
+        <div class="card join-card">
+          <div class="divider">ou rejoindre une partie en ligne avec un code</div>
           <div class="join-row">
             <input type="text" id="join-code" placeholder="Code (ex. A1B2C3)" maxlength="12"
                    autocapitalize="characters" spellcheck="false" />
@@ -77,94 +153,381 @@
           <p id="home-info" class="form-info hidden"></p>
         </div>
 
-        <div class="card stats-card">
-          <h2>📊 Mon profil</h2>
-          <div class="stats-row"><span>Pseudo</span><strong id="stat-username">—</strong></div>
-          <div class="stats-row"><span>Victoires</span><strong id="stat-wins">0</strong></div>
-          <div class="stats-row"><span>Défaites</span><strong id="stat-losses">0</strong></div>
-          <div class="stats-row"><span>Nulles</span><strong id="stat-draws">0</strong></div>
-          <div class="stats-row"><span>Parties jouées</span><strong id="stat-total">0</strong></div>
+        <div class="card history-card">
+          <h2>📜 Historique des parties</h2>
+          <div id="history-list" class="history-list">
+            <p class="muted">Aucune partie pour l'instant.</p>
+          </div>
         </div>
-      </div>
+      </section>
 
-      <div class="card history-card">
-        <h2>📜 Historique des parties</h2>
-        <div id="history-list" class="history-list">
-          <p class="muted">Aucune partie pour l'instant.</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- ============ PARTIE ============ -->
-    <section id="screen-game" class="screen hidden">
-      <div class="game-layout">
-        <div class="board-side">
-          <div class="player-bar" id="opponent-bar">
-            <span class="player-info">
-              <span class="turn-dot" id="opponent-dot"></span>
-              <span class="player-name" id="opponent-name">Adversaire…</span>
-            </span>
-            <span class="player-meta">
-              <span class="captured-row" id="opponent-captured"></span>
-              <span class="player-color" id="opponent-color"></span>
-            </span>
-          </div>
-
-          <div class="board-container">
-            <div id="board" class="board"></div>
-          </div>
-
-          <div class="player-bar" id="self-bar">
-            <span class="player-info">
-              <span class="turn-dot" id="self-dot"></span>
-              <span class="player-name" id="self-name">Vous</span>
-            </span>
-            <span class="player-meta">
-              <span class="captured-row" id="self-captured"></span>
-              <span class="player-color" id="self-color"></span>
-            </span>
-          </div>
-
-          <p id="game-status" class="game-status">En attente d'adversaire…</p>
+      <!-- ============ MODE & CADENCE ============ -->
+      <section id="screen-setup" class="screen hidden">
+        <div class="view-header">
+          <h1>Mode de jeu &amp; Cadence</h1>
+          <p>Configurez votre partie avant de lancer l'échiquier et les pendules.</p>
         </div>
 
-        <aside class="side-panel card">
-          <div id="solo-controls" class="solo-controls hidden">
-            <label class="solo-label">Difficulté de l'IA
-              <select id="solo-difficulty" aria-label="Difficulté de l'IA">
-                <option value="1">IA Facile</option>
-                <option value="2" selected>IA Moyen</option>
-                <option value="3">IA Difficile</option>
-              </select>
-            </label>
-            <div class="solo-actions">
-              <button class="btn tiny" id="btn-solo-side">Jouer Noirs</button>
-              <button class="btn tiny" id="btn-flip" title="Inverser l'échiquier">Inverser</button>
-              <button class="btn tiny" id="btn-solo-new">↻ Rejouer</button>
+        <div class="setup-grid">
+          <div class="panel-card">
+            <h3>1. Mode de jeu</h3>
+            <div class="mode-col">
+              <button type="button" class="choice-chip selected" data-mode="ai">🤖 Contre l'IA locale</button>
+              <button type="button" class="choice-chip" data-mode="pvp">👥 2 Joueurs (Local)</button>
+              <button type="button" class="choice-chip" data-mode="analysis">🔍 Analyse libre</button>
+            </div>
+
+            <div id="ai-diff-wrap">
+              <h3>Difficulté de l'IA</h3>
+              <div class="option-grid-3">
+                <button type="button" class="choice-chip" data-diff="1">Facile</button>
+                <button type="button" class="choice-chip selected" data-diff="2">Moyen</button>
+                <button type="button" class="choice-chip" data-diff="3">Difficile</button>
+              </div>
+            </div>
+
+            <h3>Votre couleur</h3>
+            <div class="option-grid-3">
+              <button type="button" class="choice-chip selected" data-side="w">♔ Blancs</button>
+              <button type="button" class="choice-chip" data-side="random">🎲 Aléatoire</button>
+              <button type="button" class="choice-chip" data-side="b">♚ Noirs</button>
             </div>
           </div>
 
-          <div class="code-box" id="code-box">
-            <span class="muted">Code de la partie</span>
-            <div class="code-line">
-              <strong id="game-code">——————</strong>
-              <button class="btn tiny" id="btn-copy-code" title="Copier">📋</button>
+          <div class="panel-card">
+            <h3>2. Cadence (Pendules réelles)</h3>
+
+            <div class="cadence-cat">
+              <div class="cadence-cat-label">⚡ Bullet</div>
+              <div class="cadence-row">
+                <button type="button" class="cadence-btn" data-tc="60,0"><span class="tc-main">1+0</span><span class="tc-sub">1 min</span></button>
+                <button type="button" class="cadence-btn" data-tc="120,1"><span class="tc-main">2+1</span><span class="tc-sub">2 min + 1s</span></button>
+              </div>
+            </div>
+
+            <div class="cadence-cat">
+              <div class="cadence-cat-label">🔥 Blitz</div>
+              <div class="cadence-row">
+                <button type="button" class="cadence-btn" data-tc="180,0"><span class="tc-main">3+0</span><span class="tc-sub">3 min</span></button>
+                <button type="button" class="cadence-btn" data-tc="180,2"><span class="tc-main">3+2</span><span class="tc-sub">3 min + 2s</span></button>
+                <button type="button" class="cadence-btn" data-tc="300,0"><span class="tc-main">5+0</span><span class="tc-sub">5 min</span></button>
+              </div>
+            </div>
+
+            <div class="cadence-cat">
+              <div class="cadence-cat-label">⏱️ Rapide</div>
+              <div class="cadence-row">
+                <button type="button" class="cadence-btn" data-tc="600,0"><span class="tc-main">10+0</span><span class="tc-sub">10 min</span></button>
+                <button type="button" class="cadence-btn" data-tc="900,10"><span class="tc-main">15+10</span><span class="tc-sub">15 min + 10s</span></button>
+              </div>
+            </div>
+
+            <div class="cadence-cat">
+              <div class="cadence-cat-label">♾️ Classique / Illimité</div>
+              <div class="cadence-row">
+                <button type="button" class="cadence-btn" data-tc="1800,0"><span class="tc-main">30+0</span><span class="tc-sub">30 min</span></button>
+                <button type="button" class="cadence-btn selected" data-tc="0,0"><span class="tc-main">∞</span><span class="tc-sub">Sans pendule</span></button>
+              </div>
+            </div>
+
+            <p class="form-info" style="margin-bottom:12px;">Les pendules tournent en solo et à deux joueurs sur cet appareil. En ligne : illimité (aucun serveur de temps).</p>
+            <button id="launch-game" class="btn primary block">Lancer la partie ➔</button>
+            <p id="setup-error" class="form-error hidden"></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ ÉCHIQUIER & ANALYSE ============ -->
+      <section id="screen-game" class="screen hidden">
+        <div class="game-layout">
+          <div class="board-side">
+            <div class="player-bar" id="opponent-bar">
+              <span class="player-info">
+                <span class="turn-dot" id="opponent-dot"></span>
+                <span class="player-name" id="opponent-name">Adversaire…</span>
+              </span>
+              <span class="player-meta">
+                <span class="captured-row" id="opponent-captured"></span>
+                <span class="player-color" id="opponent-color"></span>
+                <span class="clock-box" id="clock-top">∞</span>
+              </span>
+            </div>
+
+            <div class="board-stage">
+              <div id="eval-bar" class="eval-bar-wrap" title="Barre d'évaluation en direct">
+                <span id="eval-tag-top" class="eval-score-tag top"></span>
+                <div id="eval-fill" class="eval-fill-white"></div>
+                <div class="eval-midline"></div>
+                <span id="eval-tag-bottom" class="eval-score-tag bottom">0.0</span>
+              </div>
+
+              <div class="board-container">
+                <div id="board" class="board"></div>
+                <svg id="hint-arrow" class="hint-svg-layer" viewBox="0 0 800 800" preserveAspectRatio="none"></svg>
+              </div>
+            </div>
+
+            <div class="player-bar" id="self-bar">
+              <span class="player-info">
+                <span class="turn-dot" id="self-dot"></span>
+                <span class="player-name" id="self-name">Vous</span>
+              </span>
+              <span class="player-meta">
+                <span class="captured-row" id="self-captured"></span>
+                <span class="player-color" id="self-color"></span>
+                <span class="clock-box" id="clock-bottom">∞</span>
+              </span>
+            </div>
+
+            <p id="game-status" class="game-status">En attente d'adversaire…</p>
+          </div>
+
+          <aside class="side-panel card">
+            <div id="solo-controls" class="solo-controls hidden">
+              <label class="solo-label">Difficulté de l'IA
+                <select id="solo-difficulty" aria-label="Difficulté de l'IA">
+                  <option value="1">IA Facile</option>
+                  <option value="2" selected>IA Moyen</option>
+                  <option value="3">IA Difficile</option>
+                </select>
+              </label>
+              <div class="solo-actions">
+                <button class="btn tiny" id="btn-solo-side">Jouer Noirs</button>
+                <button class="btn tiny" id="btn-flip" title="Inverser l'échiquier">Inverser</button>
+                <button class="btn tiny" id="btn-solo-new">↻ Rejouer</button>
+              </div>
+            </div>
+
+            <div id="analysis-card" class="analysis-card">
+              <h3 class="analysis-head">
+                <span>Analyse en direct</span>
+                <span id="eval-advantage" class="advantage-label">Équilibrée</span>
+              </h3>
+              <div class="analysis-grid">
+                <div class="metric-box">
+                  <div class="metric-label">Évaluation</div>
+                  <div id="live-eval" class="metric-value">0.00</div>
+                </div>
+                <div class="metric-box">
+                  <div class="metric-label">Matériel brut</div>
+                  <div id="live-material" class="metric-value">0</div>
+                </div>
+              </div>
+              <div class="best-move-box">
+                <span>Meilleur coup :</span>
+                <span id="best-move" class="best-move-san">—</span>
+              </div>
+            </div>
+
+            <div class="code-box" id="code-box">
+              <span class="muted">Code de la partie</span>
+              <div class="code-line">
+                <strong id="game-code">——————</strong>
+                <button class="btn tiny" id="btn-copy-code" title="Copier">📋</button>
+              </div>
+            </div>
+
+            <div class="cadence-badge-row">
+              <span class="muted">Cadence</span>
+              <span id="cadence-badge">∞</span>
+            </div>
+
+            <h3>Coups</h3>
+            <ol id="move-list" class="move-list"></ol>
+            <div class="panel-actions">
+              <button class="btn" id="btn-undo" disabled>↩ Annuler</button>
+              <button class="btn" id="btn-hint">💡 Indice</button>
+              <button class="btn danger" id="btn-resign">🏳 Abandonner</button>
+              <button class="btn ghost" id="btn-leave">Quitter</button>
+            </div>
+            <p id="game-error" class="form-error hidden"></p>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ============ ACADÉMIE — PARCOURS DÉBUTANT ============ -->
+      <section id="screen-academy" class="screen hidden">
+        <div class="view-header">
+          <h1>Académie — Parcours débutant</h1>
+          <p>12 leçons pour les bases, un contrôle de connaissances, puis 200 exercices classés.
+             La progression est enregistrée localement, sans compte supplémentaire.</p>
+        </div>
+
+        <div class="tabs-bar">
+          <button class="tab-btn active" data-cat="parcours">📚 Parcours <span id="tab-lessons-progress" class="tab-progress"></span></button>
+          <button class="tab-btn" data-cat="controle">📝 Contrôle <span id="tab-quiz-state" class="tab-progress"></span></button>
+          <button class="tab-btn" data-cat="debutant">♟️ Exercices Débutant <span id="tab-debutant-lock" class="tab-lock">🔒</span></button>
+          <button class="tab-btn" data-cat="debutant_avance">🏅 Débutant avancé <span id="tab-avance-lock" class="tab-lock">🔒</span></button>
+        </div>
+
+        <!-- PANNEAU PARCOURS (12 leçons) -->
+        <div id="academy-parcours" class="academy-pane">
+          <div id="lesson-list" class="lesson-list"></div>
+
+          <div id="lesson-detail" class="lesson-detail hidden">
+            <button class="btn ghost" id="lesson-back">← Retour au parcours</button>
+            <div class="lesson-head">
+              <span id="lesson-num" class="lesson-num"></span>
+              <div class="lesson-head-text">
+                <h2 id="lesson-title"></h2>
+                <p id="lesson-objective" class="lesson-objective"></p>
+              </div>
+            </div>
+            <div id="lesson-content" class="lesson-content"></div>
+            <div id="lesson-checks" class="lesson-checks"></div>
+            <div class="panel-actions">
+              <button class="btn primary" id="lesson-done-btn">✓ Marquer la leçon terminée</button>
+              <button class="btn" id="lesson-next-btn">Leçon suivante ➔</button>
             </div>
           </div>
-          <h3>Coups</h3>
-          <ol id="move-list" class="move-list"></ol>
-          <div class="panel-actions">
-            <button class="btn" id="btn-undo" disabled>↩ Annuler</button>
-            <button class="btn danger" id="btn-resign">🏳 Abandonner</button>
-            <button class="btn ghost" id="btn-leave">Quitter</button>
-          </div>
-          <p id="game-error" class="form-error hidden"></p>
-        </aside>
-      </div>
-    </section>
-  </main>
+        </div>
 
-  <!-- Modale de promotion (mode Solo vs IA) -->
+        <!-- PANNEAU CONTRÔLE (quiz 10 questions) -->
+        <div id="academy-controle" class="academy-pane hidden">
+          <div class="quiz-card card">
+            <div id="quiz-progress" class="progress-badge"></div>
+            <div id="quiz-intro" class="quiz-intro">
+              <h3>Contrôle débutant</h3>
+              <p>10 questions sur les leçons du parcours. Révèle la réponse, puis juge honnêtement
+                 si tu la connaissais : <strong>8/10 minimum</strong> pour réussir et débloquer les
+                 exercices Débutant avancé.</p>
+              <button class="btn primary" id="quiz-start-btn">Démarrer le contrôle</button>
+            </div>
+            <div id="quiz-body" class="hidden">
+              <div id="quiz-q" class="quiz-q"></div>
+              <div id="quiz-a" class="quiz-a hidden"></div>
+              <div class="panel-actions">
+                <button class="btn primary" id="quiz-reveal-btn">👀 Afficher la réponse</button>
+                <button class="btn quiz-grade hidden" id="quiz-know-btn">✓ Je la savais</button>
+                <button class="btn quiz-grade hidden" id="quiz-dont-btn">✗ À revoir</button>
+              </div>
+            </div>
+            <div id="quiz-result" class="quiz-result hidden"></div>
+          </div>
+          <p class="rating-note">La réussite du contrôle débloque les exercices
+             <strong>Débutant avancé (800–1199)</strong>. Tu peux le refaire autant de fois que tu veux.</p>
+        </div>
+
+        <!-- PANNEAU EXERCICES (Débutant / Débutant avancé) -->
+        <div id="academy-exo" class="academy-pane hidden">
+          <div id="exo-lock" class="exo-lock hidden">
+            <div class="lock-card card">
+              <div class="lock-emoji">🔒</div>
+              <h3 id="lock-title"></h3>
+              <p id="lock-text"></p>
+              <button class="btn primary" id="lock-go-btn"></button>
+            </div>
+          </div>
+
+          <div id="exo-play" class="academy-layout hidden">
+            <div class="board-column">
+              <div class="board-stage">
+                <div class="board-container">
+                  <div id="puzzle-board" class="board"></div>
+                </div>
+              </div>
+              <p id="rating-note" class="rating-note">
+                Rating affiché : <strong>difficulté du puzzle en Glicko-2</strong> (origine Lichess, CC0) —
+                ce n'est <strong>pas l'Elo FIDE</strong> du joueur.
+              </p>
+            </div>
+
+            <aside class="side-panel card">
+              <h3 class="analysis-head">
+                <span id="puzzle-cat-label"></span>
+                <span id="puzzle-progress" class="progress-badge"></span>
+              </h3>
+              <div class="puzzle-badges">
+                <span id="puzzle-rating" class="rating-badge"></span>
+                <span id="puzzle-side" class="side-badge"></span>
+              </div>
+              <div id="puzzle-title" class="puzzle-title">…</div>
+              <p id="puzzle-prompt" class="puzzle-prompt"></p>
+              <div id="puzzle-feedback" class="puzzle-feedback"></div>
+              <div id="puzzle-explain" class="puzzle-explain hidden"></div>
+
+              <div class="panel-actions">
+                <button class="btn" id="puzzle-hint-btn" disabled>👁 Voir la solution</button>
+                <button class="btn" id="puzzle-retry-btn">↻ Réessayer</button>
+                <button class="btn primary" id="puzzle-next-btn">Exercice suivant ➔</button>
+              </div>
+
+              <a id="puzzle-source" class="puzzle-source" target="_blank" rel="noopener"></a>
+              <div id="puzzle-list" class="puzzle-list"></div>
+            </aside>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ PARAMÈTRES ============ -->
+      <section id="screen-settings" class="screen hidden">
+        <div class="view-header">
+          <h1>Paramètres</h1>
+          <p>Vos préférences sont sauvegardées hors ligne dans votre navigateur.</p>
+        </div>
+
+        <div class="settings-grid">
+          <div class="panel-card">
+            <h3>Thème de l'échiquier</h3>
+            <div class="theme-swatches">
+              <button type="button" class="swatch-btn" data-theme="classic">
+                <span class="swatch-preview"><span style="background:#ebecd0"></span><span style="background:#779556"></span><span style="background:#779556"></span><span style="background:#ebecd0"></span></span>
+                Vert / Crème
+              </button>
+              <button type="button" class="swatch-btn" data-theme="wood">
+                <span class="swatch-preview"><span style="background:#f0d9b5"></span><span style="background:#b58863"></span><span style="background:#b58863"></span><span style="background:#f0d9b5"></span></span>
+                Bois Noyer
+              </button>
+              <button type="button" class="swatch-btn" data-theme="blue">
+                <span class="swatch-preview"><span style="background:#dee3e6"></span><span style="background:#8ca2ad"></span><span style="background:#8ca2ad"></span><span style="background:#dee3e6"></span></span>
+                Bleu Glacier
+              </button>
+              <button type="button" class="swatch-btn" data-theme="slate">
+                <span class="swatch-preview"><span style="background:#cbd5e1"></span><span style="background:#475569"></span><span style="background:#475569"></span><span style="background:#cbd5e1"></span></span>
+                Ardoise
+              </button>
+            </div>
+
+            <h3>Contraste des pièces</h3>
+            <div class="choice-row">
+              <button type="button" class="choice-chip" data-contrast="soft">Doux</button>
+              <button type="button" class="choice-chip" data-contrast="normal">Normal</button>
+              <button type="button" class="choice-chip" data-contrast="high">Élevé</button>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <h3>Affichage &amp; audio</h3>
+            <div class="toggle-row">
+              <div><span>Coordonnées (a-h, 1-8)</span><small>Repères sur les bords du plateau</small></div>
+              <label class="switch"><input type="checkbox" id="opt-coords" checked /><span class="slider"></span></label>
+            </div>
+            <div class="toggle-row">
+              <div><span>Barre d'analyse</span><small>Évaluation verticale, métriques et meilleur coup</small></div>
+              <label class="switch"><input type="checkbox" id="opt-eval-bar" checked /><span class="slider"></span></label>
+            </div>
+            <div class="toggle-row">
+              <div><span>Indicateurs de coups légaux</span><small>Points et anneaux sur les cases jouables</small></div>
+              <label class="switch"><input type="checkbox" id="opt-legal-dots" checked /><span class="slider"></span></label>
+            </div>
+            <div class="toggle-row">
+              <div><span>Effets sonores</span><small>Sons synthétiques hors ligne (Web Audio)</small></div>
+              <label class="switch"><input type="checkbox" id="opt-sound" checked /><span class="slider"></span></label>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <h3>Profil &amp; Données locales</h3>
+            <p class="settings-note">Réinitialisez vos préférences d'apparence et votre progression d'exercices (données locales uniquement).</p>
+            <button id="btn-reset-local" class="btn danger block">Réinitialiser les préférences locales</button>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Modale de promotion -->
   <div id="promotion-modal" class="modal-backdrop">
     <div class="modal-box">
       <h3>Promotion du pion</h3>
@@ -173,7 +536,7 @@
     </div>
   </div>
 
-  <!-- Modale de fin de partie (mode Solo vs IA) -->
+  <!-- Modale de fin de partie -->
   <div id="gameover-modal" class="modal-backdrop">
     <div class="modal-box">
       <div id="gameover-icon" class="gameover-icon">♔</div>
@@ -189,6 +552,7 @@
   <div id="toast" class="toast hidden"></div>
 
   <script src="config.js"></script>
+  <script src="parcours.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js"></script>
   <script type="module" src="app.js"></script>
 </body>

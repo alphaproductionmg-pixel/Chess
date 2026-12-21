@@ -226,6 +226,7 @@ function createMockClient() {
 
 // ==================== ONGLET (DOM + app.js) ====================
 const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const parcoursSrc = fs.readFileSync(new URL("../parcours.js", import.meta.url), "utf8");
 const appSrc = fs
   .readFileSync(new URL("../app.js", import.meta.url), "utf8")
   .replace(/import\s*\{\s*Chess\s*\}\s*from\s*"[^"]+";/, "const { Chess } = window.__ChessLib;");
@@ -241,6 +242,7 @@ function makeTab() {
   w.supabase = { createClient: () => createMockClient() };
   w.__ChessLib = { Chess };
   w.confirm = () => true;
+  w.eval(parcoursSrc);
   w.eval(appSrc);
   const $ = (id) => w.document.getElementById(id);
   const qs = (sel) => w.document.querySelector(sel);
@@ -276,7 +278,7 @@ A.$("signup-password").value = "secret123";
 A.submit("form-signup");
 await A.wait(120);
 check("A connecté → accueil visible", !A.$("screen-home").classList.contains("hidden"));
-check("pseudo affiché", A.$("stat-username").textContent === "Alice", A.$("stat-username").textContent);
+check("pseudo affiché", A.$("sidebar-name").textContent === "α Alice", A.$("sidebar-name").textContent);
 check("nav visible", !A.$("topnav").classList.contains("hidden"));
 
 console.log("\n— Onglet B : inscription —");
@@ -446,5 +448,362 @@ check("C retour accueil", !C.$("screen-home").classList.contains("hidden"));
 check("accueil : bouton solo toujours là", !!C.$("btn-solo"));
 check("accueil : bouton en ligne toujours là", !!C.$("btn-new-game"));
 
+console.log("\n— Apparence : vue Paramètres (thème + contraste) —");
+check("apparence : thème initial classic", C.qs("body").dataset.theme === "classic", C.qs("body").dataset.theme);
+check("apparence : contraste initial normal", C.qs("body").dataset.contrast === "normal", C.qs("body").dataset.contrast);
+C.click(C.qs('.nav-btn[data-view="settings"]'));
+await C.wait(60);
+check("paramètres : vue affichée", !C.$("screen-settings").classList.contains("hidden"));
+check("paramètres : sidebar active", C.qs('.nav-btn[data-view="settings"]').classList.contains("active"));
+C.click(C.qs('.swatch-btn[data-theme="wood"]'));
+await C.wait(40);
+check("apparence : thème Bois appliqué au body", C.qs("body").dataset.theme === "wood", C.qs("body").dataset.theme);
+check("apparence : vignette Bois sélectionnée", C.qs('.swatch-btn[data-theme="wood"]').classList.contains("selected"));
+C.click(C.qs('.choice-chip[data-contrast="high"]'));
+await C.wait(40);
+check("apparence : contraste Élevé appliqué", C.qs("body").dataset.contrast === "high", C.qs("body").dataset.contrast);
+let storedAppearance = null;
+try { storedAppearance = C.w.localStorage.getItem("alpha_chess_appearance_v1"); } catch (_) {}
+check("apparence : préférence mémorisée (localStorage)",
+  !!storedAppearance && storedAppearance.includes('"wood"') && storedAppearance.includes('"high"'),
+  String(storedAppearance));
+
+console.log("\n— Bascules d'affichage (coords / légaux / son / barre d'analyse) —");
+C.click(C.qs('.nav-btn[data-view="home"]'));
+await C.wait(100);
+C.click("btn-solo");
+await C.wait(100);
+check("affichage : coordonnées présentes par défaut", !!C.qs("#board .coord-r") && !!C.qs("#board .coord-f"));
+check("affichage : carte d'analyse visible", !C.$("analysis-card").classList.contains("hidden"));
+check("affichage : barre d'éval visible", !C.$("eval-bar").classList.contains("hidden"));
+C.click(C.square("e2"));
+await C.wait(30);
+check("affichage : indicateurs légaux présents par défaut", !!C.qs("#board .dot"));
+C.click(C.qs('.nav-btn[data-view="settings"]'));
+await C.wait(50);
+C.$("opt-coords").click();
+await C.wait(60);
+check("affichage : coordonnées masquées sur le plateau", !C.qs("#board .coord-r") && !C.qs("#board .coord-f"));
+check("affichage : interrupteur coordonnées décoché", !C.$("opt-coords").checked);
+C.$("opt-legal-dots").click();
+await C.wait(60);
+check("affichage : indicateurs légaux masqués", !C.qs("#board .dot"));
+C.$("opt-sound").click();
+C.$("opt-eval-bar").click();
+await C.wait(60);
+let storedDisplay = null;
+try { storedDisplay = C.w.localStorage.getItem("alpha_chess_appearance_v1"); } catch (_) {}
+check("affichage : son coupé + mémorisé",
+  !C.$("opt-sound").checked && !!storedDisplay && storedDisplay.includes('"sound":false'),
+  String(storedDisplay));
+check("affichage : barre d'analyse désactivée (carte + barre masquées)",
+  C.$("analysis-card").classList.contains("hidden") && C.$("eval-bar").classList.contains("hidden"));
+check("affichage : sélection conservée malgré le rendu", !!C.qs("#board .square.selected"));
+C.$("opt-coords").click();
+C.$("opt-legal-dots").click();
+C.$("opt-sound").click();
+C.$("opt-eval-bar").click();
+await C.wait(60);
+check("affichage : bascules restaurées",
+  C.$("opt-coords").checked && C.$("opt-legal-dots").checked && C.$("opt-sound").checked && C.$("opt-eval-bar").checked
+  && !!C.qs("#board .coord-r") && !!C.qs("#board .dot"));
+C.click(C.qs('.nav-btn[data-view="game"]'));
+await C.wait(60);
+check("retour Échiquier : vue partie + réglages appliqués",
+  !C.$("screen-game").classList.contains("hidden") && !!C.qs("#board .coord-r"));
+
+console.log("\n— Mode & Cadence : partie locale 2 joueurs + pendule —");
+C.click(C.qs('.nav-btn[data-view="setup"]'));
+await C.wait(50);
+check("setup : vue affichée", !C.$("screen-setup").classList.contains("hidden"));
+C.click(C.qs('.choice-chip[data-mode="pvp"]'));
+await C.wait(30);
+check("setup : mode 2 Joueurs sélectionné", C.qs('.choice-chip[data-mode="pvp"]').classList.contains("selected"));
+check("setup : bloc difficulté masqué hors IA", C.$("ai-diff-wrap").classList.contains("hidden"));
+C.click(C.qs('.cadence-btn[data-tc="180,2"]'));
+await C.wait(30);
+check("setup : cadence 3+2 sélectionnée", C.qs('.cadence-btn[data-tc="180,2"]').classList.contains("selected"));
+C.click("launch-game");
+await C.wait(100);
+check("setup : partie locale lancée", !C.$("screen-game").classList.contains("hidden"));
+check("setup : statut 2 joueurs", C.status().includes("2 joueurs"), C.status());
+check("setup : pendule affichée (3:00)", C.$("clock-bottom").textContent === "3:00", C.$("clock-bottom").textContent);
+check("setup : badge cadence 3+2", C.$("cadence-badge").textContent === "3+2", C.$("cadence-badge").textContent);
+C.click(C.square("e2")); await C.wait(25); C.click(C.square("e4")); await C.wait(70);
+check("local : coup des Blancs accepté", C.moveCount() === 1, `moves=${C.moveCount()}`);
+check("local : pendule du haut active (trait Noirs)", C.$("clock-top").classList.contains("active"));
+C.click(C.square("e7")); await C.wait(25); C.click(C.square("e5")); await C.wait(70);
+check("local : coup des Noirs accepté (les deux côtés jouables)", C.moveCount() === 2, `moves=${C.moveCount()}`);
+check("local : pendule du bas active (trait Blancs)", C.$("clock-bottom").classList.contains("active"));
+
+console.log("\n— Analyse libre + barre d'analyse + indice —");
+C.click("btn-leave"); await C.wait(110);
+C.click(C.qs('.nav-btn[data-view="setup"]')); await C.wait(50);
+C.click(C.qs('.choice-chip[data-mode="analysis"]')); await C.wait(30);
+C.click("launch-game"); await C.wait(100);
+check("analyse : statut Analyse libre", C.status().includes("Analyse libre"), C.status());
+check("analyse : carte d'analyse visible", !C.$("analysis-card").classList.contains("hidden"));
+check("analyse : évaluation chiffrée", /[-+\d]/.test(C.$("live-eval").textContent), C.$("live-eval").textContent);
+check("analyse : meilleur coup calculé", C.$("best-move").textContent !== "—", C.$("best-move").textContent);
+check("analyse : pendule ∞", C.$("clock-bottom").textContent === "∞", C.$("clock-bottom").textContent);
+C.click("btn-hint");
+await C.wait(70);
+check("analyse : flèche d'indice dessinée", (C.$("hint-arrow").innerHTML || "").includes("<line"),
+  (C.$("hint-arrow").innerHTML || "").slice(0, 60));
+
+console.log("\n— Académie : données du parcours (Drive) —");
+const PARC = C.w.PARCOURS;
+check("parcours : 12 leçons fournies", !!PARC && PARC.lessons.length === 12, PARC ? String(PARC.lessons.length) : "absent");
+check("parcours : contenu présent pour les 12 leçons", PARC.lessons.every((L) => L.blocks.length > 0));
+check("parcours : 10 questions de contrôle", PARC.checks.length === 10, String(PARC.checks.length));
+check("exercices : 100 Débutant dans la bande 400–799",
+  PARC.banks.debutant.length === 100 && PARC.banks.debutant.every((p) => p.r >= 400 && p.r <= 799),
+  `${PARC.banks.debutant.length} · ${Math.min(...PARC.banks.debutant.map((p) => p.r))}-${Math.max(...PARC.banks.debutant.map((p) => p.r))}`);
+check("exercices : 100 Débutant avancé dans la bande 800–1199",
+  PARC.banks.debutant_avance.length === 100 && PARC.banks.debutant_avance.every((p) => p.r >= 800 && p.r <= 1199),
+  `${PARC.banks.debutant_avance.length} · ${Math.min(...PARC.banks.debutant_avance.map((p) => p.r))}-${Math.max(...PARC.banks.debutant_avance.map((p) => p.r))}`);
+check("exercices : puzzle_fen / solution_uci / side_to_solve / lien source fournis",
+  [...PARC.banks.debutant, ...PARC.banks.debutant_avance].every(
+    (p) => p.fen && p.uci && p.side && p.game.startsWith("http")));
+{
+  // Valide les 200 positions avec le moteur chess.js du projet (aucun autre moteur).
+  let dataOk = true, dataErr = "";
+  for (const bank of ["debutant", "debutant_avance"]) {
+    for (const p of PARC.banks[bank]) {
+      try {
+        const g = new Chess(p.fen);
+        if ((g.turn() === "w" ? "white" : "black") !== p.side) throw new Error("side_to_solve ≠ trait");
+        const plies = p.uci.split(" ");
+        if (plies.length !== 2 * p.n - 1) throw new Error("longueur solution");
+        for (const u of plies) {
+          g.move(u.length === 5
+            ? { from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }
+            : { from: u.slice(0, 2), to: u.slice(2, 4) });
+        }
+      } catch (e) { dataOk = false; dataErr = `${p.id} : ${e.message}`; break; }
+    }
+    if (!dataOk) break;
+  }
+  check("exercices : 200 FEN valides + solutions complètes jouables (chess.js)", dataOk, dataErr);
+}
+
+console.log("\n— Académie : navigation & 12 leçons —");
+C.click(C.qs('.nav-btn[data-view="academy"]'));
+await C.wait(90);
+check("académie : vue affichée", !C.$("screen-academy").classList.contains("hidden"));
+check("académie : entrée de navigation « Académie »",
+  C.qs('.nav-btn[data-view="academy"]').textContent.includes("Académie"),
+  C.qs('.nav-btn[data-view="academy"]').textContent);
+check("académie : 4 onglets (Parcours, Contrôle, Débutant, Avancé)",
+  C.w.document.querySelectorAll(".tab-btn[data-cat]").length === 4);
+let cards = C.$("lesson-list").querySelectorAll(".lesson-card");
+check("leçons : 12 cartes dans l'ordre (L01 → L12)",
+  cards.length === 12 && cards[0].dataset.lesson === "L01" && cards[11].dataset.lesson === "L12",
+  `${cards.length} · ${cards[0]?.dataset.lesson}→${cards[11]?.dataset.lesson}`);
+check("leçons : L01 ouverte, L02 verrouillée",
+  !cards[0].classList.contains("locked") && cards[1].classList.contains("locked"));
+check("leçons : progression 0 / 12", C.$("tab-lessons-progress").textContent === "0 / 12",
+  C.$("tab-lessons-progress").textContent);
+
+C.click(cards[0]); await C.wait(50);
+check("leçon 1 : détail affiché", !C.$("lesson-detail").classList.contains("hidden") &&
+  C.$("lesson-title").textContent.includes("chiquier"), C.$("lesson-title").textContent);
+check("leçon 1 : contenu rendu (« 64 cases »)", C.$("lesson-content").innerHTML.includes("64 cases"));
+check("leçon 1 : mini-vérification présente", C.$("lesson-checks").querySelectorAll(".check-item").length === 1);
+C.click(C.qs("#lesson-checks .check-btn")); await C.wait(20);
+check("leçon 1 : réponse de vérification révélée",
+  !C.$("lesson-checks").querySelector(".check-a").classList.contains("hidden"));
+C.click("lesson-done-btn"); await C.wait(50);
+check("leçon 1 terminée → leçon 2 ouverte automatiquement",
+  C.$("lesson-num").textContent.includes("2"), C.$("lesson-num").textContent);
+check("leçons : progression 1 / 12", C.$("tab-lessons-progress").textContent === "1 / 12",
+  C.$("tab-lessons-progress").textContent);
+check("leçons : progression mémorisée (localStorage)",
+  (C.w.localStorage.getItem("alpha_chess_parcours_v1") || "").includes("L01"));
+C.click("lesson-back"); await C.wait(30);
+cards = C.$("lesson-list").querySelectorAll(".lesson-card");
+check("leçons : L01 ✓ terminée, L02 ouverte, L03 verrouillée",
+  cards[0].classList.contains("done") && !cards[1].classList.contains("locked") && cards[2].classList.contains("locked"));
+
+console.log("\n— Académie : verrous des banques —");
+C.click(C.qs('.tab-btn[data-cat="debutant"]')); await C.wait(50);
+check("Débutant : verrouillé tant que le parcours n'est pas fini",
+  !C.$("exo-lock").classList.contains("hidden") && C.$("exo-play").classList.contains("hidden"));
+check("Débutant : message de verrou explicite",
+  C.$("lock-text").textContent.includes("leçons"), C.$("lock-text").textContent);
+C.click(C.qs('.tab-btn[data-cat="debutant_avance"]')); await C.wait(40);
+check("Avancé : verrouillé tant que le contrôle n'est pas réussi",
+  !C.$("exo-lock").classList.contains("hidden"));
+check("Avancé : cadenas visible sur l'onglet", !C.$("tab-avance-lock").classList.contains("hidden"));
+
+console.log("\n— Académie : fin du parcours (12 leçons) —");
+C.click(C.qs('.tab-btn[data-cat="parcours"]')); await C.wait(30);
+cards = C.$("lesson-list").querySelectorAll(".lesson-card");
+C.click(cards[1]); await C.wait(30);
+check("leçon suivante bloquée avant « terminée »",
+  (C.click("lesson-next-btn"), C.$("lesson-num").textContent.includes("2")), C.$("lesson-num").textContent);
+for (let i = 0; i < 11; i++) { C.click("lesson-done-btn"); await C.wait(25); }
+check("parcours terminé : progression 12 / 12", C.$("tab-lessons-progress").textContent === "12 / 12",
+  C.$("tab-lessons-progress").textContent);
+check("Débutant : cadenas de l'onglet disparu", C.$("tab-debutant-lock").classList.contains("hidden"));
+
+console.log("\n— Académie : contrôle (quiz 10 questions) —");
+C.click(C.qs('.tab-btn[data-cat="controle"]')); await C.wait(40);
+check("contrôle : écran d'intro affiché", !C.$("quiz-intro").classList.contains("hidden"));
+C.click("quiz-start-btn"); await C.wait(30);
+check("contrôle : question 1 / 10", C.$("quiz-progress").textContent.includes("1 / 10"),
+  C.$("quiz-progress").textContent);
+// Passage raté : « à revoir » partout → avancé reste verrouillé.
+for (let i = 0; i < 10; i++) {
+  C.click("quiz-reveal-btn"); await C.wait(15);
+  C.click("quiz-dont-btn"); await C.wait(15);
+}
+check("contrôle : résultat d'échec affiché (0 / 10)", C.$("quiz-result").textContent.includes("0 / 10"),
+  C.$("quiz-result").textContent.slice(0, 60));
+check("Avancé : toujours verrouillé après échec", !C.$("tab-avance-lock").classList.contains("hidden"));
+// Passage réussi : « je la savais » partout → avancé débloqué.
+C.click("quiz-restart-btn"); await C.wait(30);
+for (let i = 0; i < 10; i++) {
+  C.click("quiz-reveal-btn"); await C.wait(15);
+  C.click("quiz-know-btn"); await C.wait(15);
+}
+check("contrôle : réussi (10 / 10)", C.$("quiz-result").textContent.includes("10 / 10"),
+  C.$("quiz-result").textContent.slice(0, 60));
+check("Avancé : débloqué après réussite du contrôle", C.$("tab-avance-lock").classList.contains("hidden"));
+check("contrôle : réussite mémorisée (localStorage)",
+  (C.w.localStorage.getItem("alpha_chess_parcours_v1") || "").includes("quizPassed"));
+
+console.log("\n— Académie : exercices Débutant —");
+C.click(C.qs('.tab-btn[data-cat="debutant"]')); await C.wait(60);
+check("Débutant : plateau affiché (64 cases)", C.$("puzzle-board").children.length === 64,
+  `${C.$("puzzle-board").children.length}`);
+check("Débutant : premier exercice affiché", C.$("puzzle-title").textContent.startsWith("Exercice 1 ·"),
+  C.$("puzzle-title").textContent);
+check("notation : rating puzzle Glicko-2 affiché", C.$("puzzle-rating").textContent.includes("Glicko-2"),
+  C.$("puzzle-rating").textContent);
+check("notation : mention « pas l'Elo FIDE » visible",
+  C.$("rating-note").textContent.includes("Glicko-2") && C.$("rating-note").textContent.includes("Elo FIDE"));
+check("Débutant : progression 0 / 100", C.$("puzzle-progress").textContent === "0 / 100",
+  C.$("puzzle-progress").textContent);
+check("orientation : Blancs en bas (première case a8)",
+  C.$("puzzle-board").firstElementChild.dataset.square === "a8",
+  C.$("puzzle-board").firstElementChild.dataset.square);
+// puzzle_fen tel quel : le coup de mise en place (a2a1=Q) est déjà appliqué.
+check("FEN affichée telle quelle (dame noire en a1 = mise en place appliquée)",
+  !!C.qs('#puzzle-board [data-square="a1"] .piece-wrap') && !C.qs('#puzzle-board [data-square="a2"] .piece-wrap'));
+check("solution masquée avant toute tentative", C.$("puzzle-hint-btn").disabled === true);
+
+C.click(C.qs('#puzzle-board [data-square="c6"]')); await C.wait(25);
+C.click(C.qs('#puzzle-board [data-square="c7"]')); await C.wait(40);
+check("coup incorrect refusé (feedback)", C.$("puzzle-feedback").textContent.includes("refusé"),
+  C.$("puzzle-feedback").textContent);
+check("position inchangée après refus (reine toujours en c6, c7 vide)",
+  !!C.qs('#puzzle-board [data-square="c6"] .piece-wrap') && !C.qs('#puzzle-board [data-square="c7"] .piece-wrap'));
+check("solution proposée après la tentative", C.$("puzzle-hint-btn").disabled === false);
+C.click("puzzle-hint-btn"); await C.wait(30);
+check("solution visible en notation SAN (Qc8#)", C.$("puzzle-explain").textContent.includes("Qc8#"),
+  C.$("puzzle-explain").textContent.slice(0, 80));
+check("thème du puzzle expliqué", C.$("puzzle-explain").textContent.includes("Thème"));
+
+C.click(C.qs('#puzzle-board [data-square="c6"]')); await C.wait(25);
+C.click(C.qs('#puzzle-board [data-square="c8"]')); await C.wait(40);
+check("coup correct validé", C.$("puzzle-feedback").textContent.includes("Résolu"),
+  C.$("puzzle-feedback").textContent);
+check("feedback : Glicko-2 rappelé ≠ Elo FIDE",
+  C.$("puzzle-feedback").textContent.includes("Glicko-2") && C.$("puzzle-feedback").textContent.includes("Elo FIDE"));
+check("Débutant : progression 1 / 100", C.$("puzzle-progress").textContent === "1 / 100",
+  C.$("puzzle-progress").textContent);
+check("accueil : stat exercices 1 / 200", C.$("stat-puzzles").textContent === "1 / 200",
+  C.$("stat-puzzles").textContent);
+check("lien de partie source (Lichess) présent",
+  (C.$("puzzle-source").getAttribute("href") || "").includes("lichess.org"),
+  C.$("puzzle-source").getAttribute("href"));
+
+console.log("\n— Académie : série forcée, camp noir, promotion —");
+// Série forcée de 2 coups : B9JpN (Re8+ Qxe8 Qxe8+)
+C.click(C.qs('#puzzle-list [data-pid="B9JpN"]')); await C.wait(50);
+check("exercice multi-coups chargé (Exercice 4)", C.$("puzzle-title").textContent.startsWith("Exercice 4 ·"),
+  C.$("puzzle-title").textContent);
+C.click(C.qs('#puzzle-board [data-square="e3"]')); await C.wait(25);
+C.click(C.qs('#puzzle-board [data-square="e8"]')); await C.wait(80);
+check("1er coup de l'apprenant joué (tour en e8)",
+  !!C.qs('#puzzle-board [data-square="e8"] .piece-wrap'));
+await C.wait(430); // réponse adverse automatique (400 ms)
+check("réponse adverse automatique (dame d8 → e8)",
+  !C.qs('#puzzle-board [data-square="d8"] .piece-wrap') && !!C.qs('#puzzle-board [data-square="e8"] .piece-wrap'));
+C.click(C.qs('#puzzle-board [data-square="e2"]')); await C.wait(25);
+C.click(C.qs('#puzzle-board [data-square="e8"]')); await C.wait(40);
+check("série forcée terminée", C.$("puzzle-feedback").textContent.includes("Résolu"),
+  C.$("puzzle-feedback").textContent);
+
+// Camp à jouer = Noirs : plateau inversé, pièces blanches non sélectionnables.
+C.click(C.qs('#puzzle-list [data-pid="jsG4i"]')); await C.wait(50);
+check("side_to_solve = black : orientation inversée (première case h1)",
+  C.$("puzzle-board").firstElementChild.dataset.square === "h1",
+  C.$("puzzle-board").firstElementChild.dataset.square);
+C.click(C.qs('#puzzle-board [data-square="c1"]')); await C.wait(25);
+check("pièce du camp adverse non sélectionnable",
+  C.qs("#puzzle-board .square.selected") === null);
+C.click(C.qs('#puzzle-board [data-square="f6"]')); await C.wait(25);
+check("pièce noire sélectionnable", !!C.qs("#puzzle-board .square.selected"));
+C.click(C.qs('#puzzle-board [data-square="b2"]')); await C.wait(40);
+check("coup noir validé (Qxb2#)", C.$("puzzle-feedback").textContent.includes("Résolu"),
+  C.$("puzzle-feedback").textContent);
+
+// Promotion : 8NNBZ (Rd8+ Rxd8 cxd8=Q#)
+C.click(C.qs('#puzzle-list [data-pid="8NNBZ"]')); await C.wait(50);
+C.click(C.qs('#puzzle-board [data-square="d2"]')); await C.wait(25);
+C.click(C.qs('#puzzle-board [data-square="d8"]')); await C.wait(450);
+check("réponse adverse après Rd8+ (tour noire en d8)",
+  !!C.qs('#puzzle-board [data-square="d8"] .piece-wrap'));
+C.click(C.qs('#puzzle-board [data-square="c7"]')); await C.wait(25);
+C.click(C.qs('#puzzle-board [data-square="d8"]')); await C.wait(40);
+check("promotion acceptée (cxd8=Q) : exercice résolu",
+  C.$("puzzle-feedback").textContent.includes("Résolu"), C.$("puzzle-feedback").textContent);
+check("pièce promue blanche en d8", (C.qs('#puzzle-board [data-square="d8"]').innerHTML || "").includes("fbf6ec"));
+
+console.log("\n— Académie : exercices Débutant avancé —");
+C.click(C.qs('.tab-btn[data-cat="debutant_avance"]')); await C.wait(60);
+check("Avancé : plateau affiché", C.$("puzzle-board").children.length === 64);
+check("Avancé : premier exercice (EBTlb)", C.$("puzzle-title").textContent.startsWith("Exercice 1 ·"),
+  C.$("puzzle-title").textContent);
+check("Avancé : rating 851 · Glicko-2 affiché", C.$("puzzle-rating").textContent.includes("851"),
+  C.$("puzzle-rating").textContent);
+check("Avancé : progression 0 / 100", C.$("puzzle-progress").textContent === "0 / 100",
+  C.$("puzzle-progress").textContent);
+check("Avancé : bande 800–1199 rappelée", C.$("puzzle-cat-label").textContent.includes("800–1199"),
+  C.$("puzzle-cat-label").textContent);
+C.click(C.qs('#puzzle-board [data-square="g4"]')); await C.wait(25);
+C.click(C.qs('#puzzle-board [data-square="g3"]')); await C.wait(80);
+await C.wait(430);
+C.click(C.qs('#puzzle-board [data-square="g3"]')); await C.wait(25);
+C.click(C.qs('#puzzle-board [data-square="g2"]')); await C.wait(40);
+check("Avancé : exercice résolu (série forcée noire)",
+  C.$("puzzle-feedback").textContent.includes("Résolu"), C.$("puzzle-feedback").textContent);
+check("Avancé : progression 1 / 100", C.$("puzzle-progress").textContent === "1 / 100",
+  C.$("puzzle-progress").textContent);
+
+console.log("\n— Retour accueil & remise à l'état initial —");
+C.click(C.qs('.nav-btn[data-view="home"]')); await C.wait(110);
+check("retour accueil final", !C.$("screen-home").classList.contains("hidden"));
+C.click(C.qs('.nav-btn[data-view="settings"]')); await C.wait(50);
+C.click(C.qs('.swatch-btn[data-theme="classic"]'));
+C.click(C.qs('.choice-chip[data-contrast="normal"]'));
+await C.wait(40);
+check("remise : classic/normal",
+  C.qs("body").dataset.theme === "classic" && C.qs("body").dataset.contrast === "normal");
+C.click("btn-reset-local"); await C.wait(60);
+check("remise : stat exercices 0 / 200", C.$("stat-puzzles").textContent === "0 / 200",
+  C.$("stat-puzzles").textContent);
+check("remise : clé de progression parcours effacée",
+  !C.w.localStorage.getItem("alpha_chess_parcours_v1"));
+check("remise : clé d'exercices effacée", !C.w.localStorage.getItem("alpha_chess_exercices_v1"));
+C.click(C.qs('.nav-btn[data-view="academy"]')); await C.wait(60);
+check("remise : parcours revenu à 0 / 12", C.$("tab-lessons-progress").textContent === "0 / 12",
+  C.$("tab-lessons-progress").textContent);
+check("remise : banques reverrouillées",
+  !C.$("tab-debutant-lock").classList.contains("hidden") && !C.$("tab-avance-lock").classList.contains("hidden"));
+
 console.log("\n" + (failures === 0 ? "🎉 TOUS LES TESTS PASSENT" : `⚠ ${failures} échec(s)`));
 process.exit(failures === 0 ? 0 : 1);
+

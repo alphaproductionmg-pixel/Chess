@@ -15,11 +15,39 @@ Jeu d'échecs en ligne complet : comptes utilisateurs, parties multijoueur en te
 
 Identité : logo **α**, favicon `favicon.svg`, titre **α Chess**.
 
+## Interface & menus (coque « Pro Academy »)
+
+Sidebar de navigation (desktop) + menu ☰ (mobile) avec 5 vues : **Menu Principal**, **Mode & Cadence**, **Échiquier**, **Académie**, **Paramètres**. Accueil en cartes rapides + bandeau de stats (victoires, défaites, nulles, parties, exercices).
+
 ## Modes de jeu
 
-- **En ligne** — créez une partie, partagez le code à 6 caractères, l'adversaire rejoint ; les coups se synchronisent en temps réel (Supabase Realtime). Abandon, historique et stats.
-- **Solo vs IA** — partie 100 % locale (aucun appel réseau) contre une IA minimax + alpha-beta (tables de positionnement) au choix : **Facile / Moyen / Difficile**. On inverse son côté, on annule (2 plis), on abandonne, on rejoue.
-- **Plateau** — présentation inspirée de `chiquier_analyse` : pièces **Staunton en SVG inline** (12 pièces, zéro dépendance), cases claires/foncées avec dernier coup surligné, indicateurs de coups légaux (point / anneau de capture), coordonnées, glisser-déposer souris **et** tactile, barres de joueurs avec pièces capturées et point de tour.
+- **En ligne** — créez une partie, partagez le code à 6 caractères, l'adversaire rejoint ; les coups se synchronisent en temps réel (Supabase Realtime). Abandon, historique et stats. (Illimité : aucun serveur de temps.)
+- **Solo vs IA** — partie 100 % locale contre une IA minimax + alpha-beta (tables de positionnement) : **Facile / Moyen / Difficile**. Annulation (2 plis), abandon, rejouer.
+- **2 Joueurs (Local)** — deux joueurs sur le même appareil, les deux couleurs jouables, avec **pendules réelles** (Bullet à Classique : 1+0 … 30+0, incréments, drapeau).
+- **Analyse libre** — échiquier libre sans adversaire, barre d'évaluation en direct.
+- **Mode & Cadence** — vue de configuration : mode, difficulté, couleur (Blancs / Aléatoire / Noirs) et cadence avant de lancer la partie.
+
+## Échiquier & analyse
+
+- Présentation de référence : pièces **Staunton en SVG inline** (12 pièces, zéro dépendance), dernier coup surligné, indicateurs de coups légaux (point / anneau), coordonnées, glisser-déposer souris **et** tactile, barres de joueurs avec pièces capturées, point de tour et **pendule**.
+- **Analyse en direct** (posable dans Paramètres) : barre d'évaluation verticale, métriques (évaluation, matériel brut), meilleur coup calculé, bouton 💡 **Indice** avec flèche SVG sur le plateau.
+
+## Académie — Parcours débutant (Drive α Chess)
+
+Vue **Académie** intégrée depuis les fichiers pédagogiques « Parcours débutant complet » (Google Drive) :
+
+- **📚 Parcours** — les **12 leçons** dans l'ordre (échiquier, déplacements, échec, mat/pat, pions, roque, notation, ouvertures, tactiques, routine, révision), contenu structuré (listes, tableaux, notes « À faire ») + **mini-vérifications** à révéler. Leçon suivante verrouillée jusqu'à la précédente ; progression **0/12 → 12/12** visible et mémorisée.
+- **📝 Contrôle** — quiz de **10 questions** (auto-évaluation honnête : révéler la réponse, puis « je la savais / à revoir »). **8/10 minimum** pour réussir.
+- **♟️ Exercices Débutant** — **100 puzzles** (rating puzzle **400–799**) débloqués après les 12 leçons.
+- **🏅 Débutant avancé** — **100 puzzles** (rating **800–1199**) débloqués après réussite du contrôle.
+
+Chaque exercice affiche le `puzzle_fen` **tel quel** (coup de mise en place déjà appliqué), le camp à jouer (`side_to_solve`, plateau orienté), et valide la séquence `solution_uci` (réponses adverses jouées automatiquement, promotion gérée). Coup incorrect → **refusé** avec retour pédagogique, puis **« Voir la solution »** (SAN + thème) après tentative. Le rating affiché est la **difficulté Glicko-2 du puzzle (Lichess, CC0)** — jamais l'Elo FIDE du joueur — avec lien vers la partie source.
+
+Progression **100 % locale** (`localStorage` : `alpha_chess_parcours_v1`, `alpha_chess_exercices_v1`) — aucun ajout Supabase, aucun moteur d'analyse, aucun nouveau mode. Données générées par `tools/build-parcours.mjs` → `parcours.js` (hors ligne, aucun build au déploiement). **Stat « Exercices réussis »** sur l'accueil : `n / 200`.
+
+## Apparence & paramètres
+
+Identité visuelle « Pro Academy » (ardoise / émeraude / ambre). Vue **Paramètres** : thème de l'échiquier (**Vert-Crème, Bois Noyer, Bleu Glacier, Ardoise**), contraste des pièces (doux / normal / élevé), bascules **coordonnées**, **barre d'analyse**, **indicateurs de coups légaux**, **effets sonores**, et réinitialisation des préférences locales. Aucun compte ni serveur requis pour ces préférences.
 
 ## Lancer en local
 
@@ -33,14 +61,17 @@ Aucun build requis : `index.html` charge `config.js`, `vendor/supabase.js` (UMD)
 ## Structure
 
 ```
-index.html        # UI (auth, accueil, partie)
+index.html        # UI (auth, accueil, partie, Académie)
 style.css         # thème sombre + or, responsive mobile/PC
-app.js            # logique : auth, parties, Realtime, plateau, mode Solo vs IA
+app.js            # logique : auth, parties, Realtime, plateau, Solo vs IA, Académie
+parcours.js       # données des 12 leçons + 200 exercices (généré, hors ligne)
 config.js         # SUPABASE_URL + clé anon (publique uniquement)
 favicon.svg       # logo α
+tools/build-parcours.mjs # régénère parcours.js depuis les fichiers Drive
 vendor/supabase.js  # supabase-js v2 (vendorisé)
 vendor/chess.js     # chess.js v1 (vendorisé)
 supabase/schema.sql # schéma complet : profiles, games, moves + RLS + Realtime
+test/e2e.mjs       # 177 checks (2 onglets simulés, jsdom)
 ```
 
 ## Sécurité
