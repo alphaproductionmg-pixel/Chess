@@ -88,3 +88,13 @@ Variables d'environnement Vercel (publics) :
 - `SUPABASE_ANON_KEY=<clé anon publique>`
 
 Les valeurs réelles vivent dans `config.js` (valeurs publiques par conception).
+
+### Servi en production (alpha-chess.vercel.app)
+
+- **Vercel** ne sert que `index.html` + `favicon.svg` (files-deploy ; octets vérifiés
+  par sha1 — identiques au dépôt).
+- `app.js`, `parcours.js`, `style.css` et `config.js` sont chargés depuis **jsDelivr
+  épinglé au commit** (`cdn.jsdelivr.net/gh/…@<sha>/…`) avec `integrity` **SRI sha384** :
+  le navigateur vérifie lui-même les octets, qui sont ceux testés par `test/e2e.mjs`.
+- Après toute modif de ces 4 fichiers : mettre à jour l'URL et l'`integrity` dans
+  `index.html` (calcul : `openssl dgst -sha384 -binary <fichier> | base64 -w0`).
