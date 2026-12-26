@@ -27,6 +27,24 @@
     .anl-import .join-row input { flex: 1; }
     .anl-import .panel-actions { align-items: center; flex-wrap: wrap; }
     .anl-summary { font-size: .85rem; color: var(--muted, #94a3b8); margin: 6px 0 10px; }
+    .anl-move.g-book { color: #60a5fa; }
+    .anl-row { display: flex; gap: 10px; align-items: stretch; }
+    .anl-row .board-container { flex: 1; min-width: 0; }
+    .anl-bar { position: relative; width: 22px; flex: 0 0 22px; border-radius: 6px; overflow: hidden; background: #1f2937; border: 1px solid rgba(148,163,184,.3); }
+    .anl-bar-fill { position: absolute; left: 0; right: 0; bottom: 0; height: 50%; background: #f1f5f9; transition: height .3s ease; }
+    .anl-bar-tag { position: absolute; left: 0; right: 0; bottom: 4px; text-align: center; font-size: .65rem; font-weight: 700; color: #0f172a; }
+    .anl-opening { font-size: .9rem; color: #c4b5fd; margin: 8px 0 0; text-align: center; min-height: 1.2em; }
+    .anl-stats { width: 100%; border-collapse: collapse; font-size: .85rem; margin-bottom: 10px; }
+    .anl-stats th, .anl-stats td { padding: 4px 6px; border-bottom: 1px solid rgba(148,163,184,.15); text-align: right; }
+    .anl-stats th:first-child, .anl-stats td:first-child { text-align: left; }
+    .anl-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+    .anl-acpl td { font-weight: 700; }
+    .anl-detail { margin-top: 16px; }
+    .anl-detail h4 { margin: 0 0 6px; }
+    .anl-detail p { margin: 6px 0; }
+    .anl-expl { margin: 4px 0 8px 18px; padding: 0; }
+    .anl-expl li { margin: 2px 0; }
+    .anl-best-line { color: #34d399; font-weight: 600; }
   </style>
 </head>
 <body data-theme="classic" data-contrast="normal">
@@ -383,10 +401,17 @@
           <div class="board-side">
             <div class="player-bar"><span class="player-info"><span class="player-name" id="anl-players">Position libre</span></span></div>
             <div class="board-stage">
-              <div class="board-container">
-                <div id="anl-board" class="board"></div>
+              <div class="anl-row">
+                <div class="anl-bar" title="Barre d'évaluation (Blancs en bas)">
+                  <div id="anl-bar-fill" class="anl-bar-fill"></div>
+                  <span id="anl-bar-tag" class="anl-bar-tag"></span>
+                </div>
+                <div class="board-container">
+                  <div id="anl-board" class="board"></div>
+                </div>
               </div>
             </div>
+            <p id="anl-opening" class="anl-opening"></p>
             <div class="anl-nav">
               <button class="btn tiny" id="anl-first" title="Début">⏮</button>
               <button class="btn tiny" id="anl-prev" title="Coup précédent (←)">◀</button>
@@ -424,11 +449,16 @@
             </div>
             <p id="anl-progress" class="form-info hidden"></p>
 
+            <h3>Classement des coups</h3>
+            <div id="anl-table"></div>
+
             <h3>Erreurs à revoir</h3>
             <p id="anl-summary" class="anl-summary"></p>
             <div id="anl-mistakes"></div>
           </aside>
         </div>
+
+        <div class="card anl-detail" id="anl-detail"></div>
 
         <div class="card anl-import" style="margin-top:16px;">
           <h2>📥 Importer une partie</h2>
@@ -655,6 +685,7 @@
   <script src="https://cdn.jsdelivr.net/gh/alphaproductionmg-pixel/Chess@73d14be7e5f71d14b6c32bbc43d1b93e18d202ee/config.js" integrity="sha384-rxDMUN/1pwTbDUmy1kDGCBDOe+ObBKQU5c0ePj5aOfCfoJIA7QGmTo1ZHas8RyGj" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/gh/alphaproductionmg-pixel/Chess@73d14be7e5f71d14b6c32bbc43d1b93e18d202ee/parcours.js" integrity="sha384-48zpUTHAX/+lsFghAW6fYMnln/GpbZi4Cr1oJyF//zGHthCEJr8TEzN+uck/vKQc" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js"></script>
-  <script type="module" src="https://cdn.jsdelivr.net/gh/alphaproductionmg-pixel/Chess@ca3c62ccfb69ed5c28348a76e6c812052cec8c17/app.js" integrity="sha384-4DGB1pQG/GcP6CbUsS5zrJIv3eG7ZlOH/6tnPhEYWtId6XOwIM6jyaxZ8BeyUaPz" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/gh/alphaproductionmg-pixel/Chess@f5d5f79d594b111f4ddc2726b0097bbfcc1398bf/openings.js" integrity="sha384-qmU17PQ/+dpTVJelcxlFR+pTabMF53vt7hsV9HNwSYxpOG+FyzGYgZL5NT+i2p+b" crossorigin="anonymous"></script>
+  <script type="module" src="https://cdn.jsdelivr.net/gh/alphaproductionmg-pixel/Chess@f5d5f79d594b111f4ddc2726b0097bbfcc1398bf/app.js" integrity="sha384-H1H8RWK5feCa4VkK20VhC6cbkAQ2uEMtYH/0e0G5hwct0Ghq71+4QROXuX3IAJmD" crossorigin="anonymous"></script>
 </body>
 </html>
