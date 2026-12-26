@@ -45,6 +45,50 @@
     .anl-expl { margin: 4px 0 8px 18px; padding: 0; }
     .anl-expl li { margin: 2px 0; }
     .anl-best-line { color: #34d399; font-weight: 600; }
+    .anl-pal { background: #212121; color: #F7FBFF; border-radius: 12px; padding: 4px; }
+    .anl-pal .card, .anl-pal .side-panel { background: #591D1D; border-color: #424242; color: #F7FBFF; }
+    .anl-pal .muted { color: #FFFFFF; opacity: .85; }
+    .anl-pal .best-move-box { background: #000000; border: 1px solid #424242; color: #FFC14F; }
+    .anl-pal .btn { background: #000000; color: #F7FBFF; border: 1px solid #424242; }
+    .anl-pal .btn.primary { background: #FFC14F; color: #000000; border-color: #FFC14F; font-weight: 700; }
+    .anl-pal .anl-moves, .anl-pal .anl-chart, .anl-pal .anl-suggest { background: #000000; border-color: #424242; }
+    .anl-pal .anl-move.current { border-color: #FFC14F; background: rgba(255,193,79,.16); }
+    .anl-pal .anl-move.g-best { color: #FFC14F; }
+    .anl-pal select { background: #000000; color: #F7FBFF; border: 1px solid #424242; }
+    .anl-coach { display: flex; flex-direction: column; gap: 8px; background: #000000; border: 1px solid #424242; border-radius: 12px; padding: 10px; margin: 10px 0; }
+    .anl-coach[hidden] { display: none; }
+    .anl-coach-head { display: flex; gap: 10px; align-items: flex-start; }
+    .anl-coach-img { flex: 0 0 56px; width: 56px; height: 66px; border-radius: 8px; background: #212121; border: 1px solid #424242; }
+    .anl-coach-bubble { flex: 1; min-width: 0; background: #591D1D; border: 1px solid #424242; border-radius: 10px; padding: 8px 10px; }
+    .anl-coach-bubble b { color: #FFC14F; font-size: .95rem; }
+    .anl-coach-bubble p { margin: 4px 0 0; font-size: .9rem; line-height: 1.35; color: #F7FBFF; }
+    .anl-coach-note { margin: 0; font-size: .75rem; color: #FFFFFF; opacity: .8; }
+    .anl-sugg h3 { margin: 10px 0 6px; }
+    .anl-suggest { list-style: none; margin: 0 0 8px; padding: 6px; background: #000000; border: 1px solid #424242; border-radius: 10px; }
+    .anl-suggest li { padding: 4px 6px; border-bottom: 1px solid #424242; }
+    .anl-suggest li:last-child { border-bottom: 0; }
+    .anl-sugg-head { display: flex; align-items: baseline; gap: 8px; }
+    .anl-sugg-rank { color: #FFFFFF; opacity: .8; }
+    .anl-sugg-head b { color: #FFC14F; font-size: 1rem; }
+    .anl-sugg-score { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 700; color: #F7FBFF; }
+    .anl-sugg-line { display: block; color: #FFFFFF; opacity: .75; font-size: .75rem; margin-top: 2px; }
+    .anl-sugg-empty { color: #FFFFFF; opacity: .8; font-size: .85rem; list-style: none; }
+    .anl-chart-wrap { margin-top: 12px; }
+    .anl-chart-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+    .anl-chart-head h3 { margin: 0; }
+    .anl-chart { position: relative; height: 96px; background: #000000; border: 1px solid #424242; border-radius: 10px; padding: 6px; box-sizing: border-box; }
+    .anl-chart svg { width: 100%; height: 100%; display: block; cursor: pointer; }
+    .anl-chart-zero { stroke: #424242; stroke-width: 1; vector-effect: non-scaling-stroke; }
+    .anl-chart path { fill: none; stroke: #FFC14F; stroke-width: 2; vector-effect: non-scaling-stroke; }
+    .anl-chart-cur { stroke: #F7FBFF; stroke-width: 1; vector-effect: non-scaling-stroke; }
+    .anl-chart-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 8px; font-size: .8rem; color: #FFFFFF; opacity: .85; pointer-events: none; }
+    .anl-chart-empty[hidden] { display: none; }
+    @media (max-width: 480px) {
+      .anl-pal { padding: 2px; }
+      .anl-coach-head { flex-direction: column; align-items: center; }
+      .anl-coach-bubble { width: 100%; box-sizing: border-box; }
+      .anl-chart { height: 84px; }
+    }
   </style>
 </head>
 <body data-theme="classic" data-contrast="normal">
@@ -391,7 +435,7 @@
       </section>
 
       <!-- ============ ANALYSE (échiquier libre + import + Stockfish) ============ -->
-      <section id="screen-analysis" class="screen hidden">
+      <section id="screen-analysis" class="screen hidden anl-pal">
         <div class="view-header">
           <h1>Analyse</h1>
           <p>Rejouez librement, importez une partie (PGN) ou une position (FEN), et faites corriger chaque coup par Stockfish.</p>
@@ -420,12 +464,41 @@
               <button class="btn tiny" id="anl-last" title="Fin">⏭</button>
               <button class="btn tiny" id="anl-flip">↻ Inverser</button>
             </div>
+            <div class="anl-chart-wrap">
+              <div class="anl-chart-head"><h3>Graphique d’évaluation</h3><span id="anl-chart-count" class="muted"></span></div>
+              <div class="anl-chart" id="anl-chart">
+                <svg id="anl-chart-svg" viewBox="0 0 300 80" preserveAspectRatio="none" role="img" aria-label="Graphique d’évaluation Stockfish. Cliquer pour aller à une position.">
+                  <line x1="0" y1="40" x2="300" y2="40" class="anl-chart-zero"></line>
+                  <path id="anl-chart-path" d=""></path>
+                  <line id="anl-chart-cur" x1="0" y1="0" x2="0" y2="80" class="anl-chart-cur"></line>
+                </svg>
+                <span id="anl-chart-empty" class="anl-chart-empty">Le graphique apparaît après le calcul des évaluations réelles (« Corriger toute la partie » ou une analyse de position).</span>
+              </div>
+            </div>
           </div>
 
           <aside class="side-panel card">
             <div class="anl-eval-val" id="anl-eval">0.00</div>
             <div class="anl-eval-sub" id="anl-eval-sub">—</div>
             <div id="anl-best" class="best-move-box"><span>Meilleur coup : —</span></div>
+            <div id="anl-coach-card" class="anl-coach" hidden>
+              <div class="anl-coach-head">
+                <img class="anl-coach-img" src="coach-avatar.svg" width="56" height="66" alt="Portrait de l’entraîneur" />
+                <div class="anl-coach-bubble">
+                  <b id="anl-coach-label">Mode entraîneur</b>
+                  <p id="anl-coach-text">Avance d’un coup pour obtenir le commentaire sur ce coup.</p>
+                </div>
+              </div>
+              <p class="anl-coach-note">Commentaire rédigé par l’application à partir des évaluations Stockfish (avant/après, meilleur coup). Ce n’est pas un texte natif de Stockfish.</p>
+              <div class="panel-actions">
+                <button class="btn primary tiny" id="anl-coach-next">Suivant →</button>
+                <button class="btn tiny" id="anl-coach-toggle">Mode entraîneur : activé</button>
+              </div>
+            </div>
+            <section class="anl-sugg" aria-label="Coups suggérés par Stockfish">
+              <h3>Coups suggérés par Stockfish</h3>
+              <ol id="anl-suggest" class="anl-suggest"><li class="anl-sugg-empty">Lance une analyse pour afficher les variantes du moteur.</li></ol>
+            </section>
             <p id="anl-engine-status" class="muted" style="font-size:.85rem;margin:8px 0;"></p>
             <div class="panel-actions" style="margin-bottom:10px;">
               <button class="btn tiny" id="anl-engine-toggle">Moteur : activé</button>
@@ -686,6 +759,6 @@
   <script src="https://cdn.jsdelivr.net/gh/alphaproductionmg-pixel/Chess@73d14be7e5f71d14b6c32bbc43d1b93e18d202ee/parcours.js" integrity="sha384-48zpUTHAX/+lsFghAW6fYMnln/GpbZi4Cr1oJyF//zGHthCEJr8TEzN+uck/vKQc" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js"></script>
   <script src="https://cdn.jsdelivr.net/gh/alphaproductionmg-pixel/Chess@f5d5f79d594b111f4ddc2726b0097bbfcc1398bf/openings.js" integrity="sha384-qmU17PQ/+dpTVJelcxlFR+pTabMF53vt7hsV9HNwSYxpOG+FyzGYgZL5NT+i2p+b" crossorigin="anonymous"></script>
-  <script type="module" src="https://cdn.jsdelivr.net/gh/alphaproductionmg-pixel/Chess@f5d5f79d594b111f4ddc2726b0097bbfcc1398bf/app.js" integrity="sha384-H1H8RWK5feCa4VkK20VhC6cbkAQ2uEMtYH/0e0G5hwct0Ghq71+4QROXuX3IAJmD" crossorigin="anonymous"></script>
+  <script type="module" src="https://cdn.jsdelivr.net/gh/alphaproductionmg-pixel/Chess@3f19ede91be912a86ed80315b86899b002aed278/app.js" integrity="sha384-PMwkNpZDriI55tf5O+s9mZwXVS6Ybi5lA+fYBZ7iiF3c9knNwfIuLxcjjpmTfzEr" crossorigin="anonymous"></script>
 </body>
 </html>
