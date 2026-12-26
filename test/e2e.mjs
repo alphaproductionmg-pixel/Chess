@@ -874,7 +874,19 @@ console.log("\n— Analyse : échiquier libre, import PGN/FEN, moteur Stockfish 
   check("import : FEN chargée (position libre)", C.$("anl-players").textContent === "Position libre");
   C.$("anl-fen").value = "pas une fen";
   C.click("anl-import-fen"); await C.wait(30);
-  check("import : FEN invalide signalée", C.$("anl-import-msg").textContent === "FEN invalide.");
+  check("import : FEN invalide signalée (message explicite)", C.$("anl-import-msg").textContent.startsWith("FEN invalide : "));
+  // FEN syntaxiquement lisibles mais illégales : refusées dès l'import, avec motif.
+  const illegalFens = [
+    ["8/8/8/8/8/8/8/K7 w - - 0 1", "roi noir"],
+    ["4k3/8/8/8/8/8/4R3/4K3 w - - 0 1", "échec"],
+    ["P3k3/8/8/8/8/8/8/4K3 w - - 0 1", "rangée"],
+  ];
+  for (const [fen, motif] of illegalFens) {
+    C.$("anl-fen").value = fen;
+    C.click("anl-import-fen"); await C.wait(30);
+    const msg = C.$("anl-import-msg").textContent;
+    check(`import : FEN illégale refusée (${motif})`, msg.startsWith("FEN invalide : ") && msg.includes(motif));
+  }
 
   // --- v2 : ouverture, explication, classement, barre (sans moteur) ---
   C.$("anl-pgn").value = "1. e4 e5 2. Nf3 Nc6 3. Bb5 a6";

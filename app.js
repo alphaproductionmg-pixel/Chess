@@ -407,6 +407,7 @@ function hideHomeMsg() {
 }
 
 async function loadStats() {
+  if (!user || !user.id) return; // garde : pas de session active
   const { data } = await sb
     .from("games")
     .select("white_player, black_player, status, result")
@@ -430,6 +431,7 @@ async function loadStats() {
 }
 
 async function loadHistory() {
+  if (!user || !user.id) { historyGames = []; return; } // garde : pas de session active
   const { data } = await sb
     .from("games")
     .select("*, white:profiles!games_white_player_fkey(username), black:profiles!games_black_player_fkey(username)")
@@ -2234,8 +2236,8 @@ const SF_WASM_SRI = "sha384-DvvftEPxgCzGbRwiixCoW4FasRWXnos4yh1FKhm4JUE3SPhNfpME
 // Sources essayées dans l'ordre : même fichier npm (stockfish@19.0.2), même SRI.
 // Si une source est bloquée ou modifiée en chemin, la suivante est utilisée.
 const SF_SOURCES = [
-  { name: "jsDelivr", base: "https://cdn.jsdelivr.net/npm/stockfish@19.0.2/bin/" },
   { name: "unpkg", base: "https://unpkg.com/stockfish@19.0.2/bin/" },
+  { name: "jsDelivr", base: "https://cdn.jsdelivr.net/npm/stockfish@19.0.2/bin/" },
 ];
 
 async function fetchVerified(url, sri) {
@@ -2646,6 +2648,7 @@ function anlRenderMoves() {
     return;
   }
   anl.line.forEach((m, i) => {
+    if (anlSearchTerm && !m.san.toLowerCase().includes(anlSearchTerm)) return;
     if (i % 2 === 0) {
       const n = document.createElement("span");
       n.className = "anl-num";
@@ -2794,6 +2797,9 @@ function anlUpdateEval() {
 
 
 function anlRefresh() {
+  // Son discret à chaque changement de coup (pas à chaque recalcul d'évaluation).
+  if (anlLastTickPly !== -1 && anl.ply !== anlLastTickPly) anlTick();
+  anlLastTickPly = anl.ply;
   anlRenderBoard();
   anlRenderMoves();
   anlRenderPanel();
@@ -2802,6 +2808,7 @@ function anlRefresh() {
   anlRenderChart();
   anlRenderCoach();
   anlUpdateEval();
+  if (typeof anlRenderExtras === "function") anlRenderExtras();
 }
 
 // ---------- graphe d'évaluation : uniquement des scores Stockfish calculés ----------
@@ -3146,8 +3153,268 @@ function anlInitCoachAvatar() {
   });
 }
 
+// ---------- Analyse v2 : favoris, son, recherche, lecture auto, partage, repères ----------
+// Toutes ces fonctions lisent uniquement les évaluations Stockfish déjà calculées (anl.grades).
+// Aucun score de remplacement, aucun moteur simulé. Pas de cadence ni d'horloge inventées :
+// le PGN importé ne fournit pas les temps, donc aucune horloge n'est affichée.
+const ANL_SOUND_KEY = "alpha-chess-review-sound";
+const ANL_FAV_PREFIX = "alpha-chess-analysis-fav:";
+let anlPlayTimer = null;
+let anlAudio = null;
+let anlSearchTerm = "";
+let anlLastTickPly = -1;
+
+// Traduit le motif de rejet de chess.js (message en anglais) en français explicite.
+function anlFenReasonFr(msg) {
+  if (/missing black king/i.test(msg)) return "il manque le roi noir";
+  if (/missing white king/i.test(msg)) return "il manque le roi blanc";
+  if (/edge rows/i.test(msg)) return "un pion ne peut pas se trouver sur la 1re ou la 8e rangée";
+  if (/castling/i.test(msg)) return "les droits de roque sont invalides";
+  if (/en-passant|en passant/i.test(msg)) return "la case de prise en passant est invalide";
+  if (/too many kings/i.test(msg)) return "il y a trop de rois";
+  return `syntaxe FEN invalide${msg ? ` (${msg.replace(/^Invalid FEN:\s*/i, "")})` : ""}`;
+}
+
+// Validation FEN stricte, dès l'import. Renvoie la FEN normalisée ou lève une erreur explicite.
+function anlValidateFen(raw) {
+  const fen = String(raw || "").trim();
+  if (!fen) throw new Error("le champ est vide");
+  if (fen.split(/\s+/).length < 4) throw new Error("il manque des champs (trait, roques, prise en passant)");
+  let c;
+  try { c = new Chess(fen); } catch (err) { throw new Error(anlFenReasonFr(String(err && err.message || ""))); }
+  const rows = c.board();
+  const cells = rows.flat().filter(Boolean);
+  const kings = (col) => cells.filter((p) => p.type === "k" && p.color === col).length;
+  if (kings("w") !== 1 || kings("b") !== 1) throw new Error("il faut exactement un roi blanc et un roi noir");
+  if (rows[0].some((p) => p && p.type === "p") || rows[7].some((p) => p && p.type === "p")) {
+    throw new Error("un pion ne peut pas se trouver sur la 1re ou la 8e rangée");
+  }
+  if (cells.filter((p) => p.type === "p" && p.color === "w").length > 8 ||
+      cells.filter((p) => p.type === "p" && p.color === "b").length > 8) {
+    throw new Error("plus de 8 pions pour un camp");
+  }
+  let illegal = true;
+  try { illegal = sfIllegal(fen); } catch (_) { illegal = true; }
+  if (illegal) throw new Error("le camp qui n’a pas le trait serait en échec");
+  return c.fen();
+}
+
+function anlHash(str) {
+  let h = 5381;
+  for (let i = 0; i < str.length; i++) h = ((h * 33) ^ str.charCodeAt(i)) >>> 0;
+  return h.toString(36);
+}
+function anlGameKey() {
+  const h = anl.headers || {};
+  const id = [h.White || "", h.Black || "", h.Date || "", anl.start, anl.line.map((m) => m.uci).join(" ")].join("|");
+  return ANL_FAV_PREFIX + anlHash(id);
+}
+function anlIsFavorite() {
+  try { return localStorage.getItem(anlGameKey()) === "1"; } catch (_) { return false; }
+}
+function anlToggleFavorite() {
+  if (!anl.line.length) { anlInfo("Favoris", ["Importez ou jouez une partie avant de l’ajouter aux favoris."]); return; }
+  try {
+    if (anlIsFavorite()) localStorage.removeItem(anlGameKey());
+    else localStorage.setItem(anlGameKey(), "1");
+  } catch (_) { /* stockage indisponible : le bouton reste sans effet persistant */ }
+  anlRenderExtras();
+}
+
+function anlSoundOn() {
+  try { return localStorage.getItem(ANL_SOUND_KEY) !== "0"; } catch (_) { return true; }
+}
+function anlToggleSound() {
+  try { localStorage.setItem(ANL_SOUND_KEY, anlSoundOn() ? "0" : "1"); } catch (_) { /* ignoré */ }
+  anlRenderExtras();
+}
+// Petit « clic » lors d'un changement de coup. Silencieux si l'audio n'est pas disponible.
+function anlTick() {
+  if (!anlSoundOn()) return;
+  try {
+    anlAudio ||= new (window.AudioContext || window.webkitAudioContext)();
+    const osc = anlAudio.createOscillator();
+    const gain = anlAudio.createGain();
+    osc.frequency.value = 520;
+    gain.gain.value = 0.025;
+    osc.connect(gain);
+    gain.connect(anlAudio.destination);
+    osc.start();
+    osc.stop(anlAudio.currentTime + 0.035);
+  } catch (_) { /* audio indisponible */ }
+}
+
+function anlStopPlay() {
+  if (anlPlayTimer) clearTimeout(anlPlayTimer);
+  anlPlayTimer = null;
+  anlRenderExtras();
+}
+function anlPlayStep() {
+  if (anl.ply >= anl.line.length) { anlStopPlay(); return; }
+  anlGo(anl.ply + 1);
+  if (anl.ply >= anl.line.length) { anlStopPlay(); return; }
+  anlPlayTimer = setTimeout(anlPlayStep, 900);
+}
+function anlTogglePlay() {
+  if (anlPlayTimer) { anlStopPlay(); return; }
+  if (!anl.line.length) { anlInfo("Lecture", ["Importez une partie pour la lire coup par coup."]); return; }
+  if (anl.ply >= anl.line.length) anlGo(0);
+  anlPlayTimer = setTimeout(anlPlayStep, 900);
+  anlRenderExtras();
+}
+
+function anlToggleSearch() {
+  const box = $("anl-search-box");
+  const open = box.hidden;
+  box.hidden = !open;
+  $("anl-search-toggle").setAttribute("aria-expanded", String(open));
+  if (open) { box.focus(); return; }
+  box.value = "";
+  anlSearchTerm = "";
+  anlRenderMoves();
+}
+
+function anlRenderExtras() {
+  const fav = $("anl-favorite");
+  const on = anl.line.length > 0 && anlIsFavorite();
+  fav.textContent = on ? "♥" : "♡";
+  fav.classList.toggle("is-on", on);
+  fav.setAttribute("aria-pressed", String(on));
+  fav.setAttribute("aria-label", on ? "Retirer des favoris" : "Ajouter aux favoris");
+  fav.title = fav.getAttribute("aria-label");
+  const snd = $("anl-sound");
+  const sOn = anlSoundOn();
+  snd.textContent = sOn ? "🔊" : "🔇";
+  snd.classList.toggle("is-on", sOn);
+  snd.setAttribute("aria-pressed", String(sOn));
+  snd.setAttribute("aria-label", sOn ? "Son activé" : "Son coupé");
+  snd.title = sOn ? "Son activé : toucher pour couper" : "Son coupé : toucher pour activer";
+  const play = $("anl-play");
+  play.textContent = anlPlayTimer ? "❚❚ Pause" : "▶ Lire";
+  play.setAttribute("aria-label", anlPlayTimer ? "Mettre la lecture en pause" : "Lire les coups");
+}
+
+// Panneau d'information sous les boutons de repères. Fermable par bouton ou Échap.
+function anlInfo(title, lines) {
+  const panel = $("anl-review-info");
+  panel.hidden = false;
+  panel.replaceChildren();
+  const strong = document.createElement("strong");
+  strong.textContent = title;
+  panel.append(strong);
+  const ul = document.createElement("ul");
+  for (const line of lines) {
+    const li = document.createElement("li");
+    li.textContent = line;
+    ul.append(li);
+  }
+  panel.append(ul);
+  const close = document.createElement("button");
+  close.type = "button";
+  close.className = "btn tiny review-info-close";
+  close.textContent = "Fermer";
+  close.addEventListener("click", () => { panel.hidden = true; });
+  panel.append(close);
+}
+
+function anlMoveLabel(i) { return `${Math.floor(i / 2) + 1}${i % 2 === 0 ? "." : "…"} ${anl.line[i].san}`; }
+
+// Repères : uniquement à partir des verdicts Stockfish déjà calculés.
+function anlGradedCount() { return anl.grades.filter(Boolean).length; }
+function anlNeedGrades() {
+  if (!anl.line.length) {
+    anlInfo("Repères", ["Importez ou jouez une partie pour obtenir des repères."]);
+    return false;
+  }
+  const have = anlGradedCount();
+  if (have < anl.line.length) {
+    anlInfo("Repères", [`${have} / ${anl.line.length} coups évalués par Stockfish.`, "Lancez « Corriger toute la partie » pour calculer les repères sur tous les coups."]);
+    return false;
+  }
+  return true;
+}
+
+function anlOpenings() {
+  const hit = anlOpeningAt(anl.ply);
+  const h = anl.headers || {};
+  const lines = [];
+  if (hit) lines.push(`Ouverture reconnue : ${hit.name} (${hit.eco}).`);
+  if (h.Opening) lines.push(`Ouverture indiquée dans le PGN : ${h.Opening}.`);
+  if (!lines.length) lines.push("Aucune ouverture reconnue pour cette position.");
+  anlInfo("Ouvertures", lines);
+}
+
+function anlTactics() {
+  if (!anlNeedGrades()) return;
+  const rows = anl.grades
+    .map((g, i) => (g ? { g, i } : null))
+    .filter((x) => x && x.g.loss >= 100 && !x.g.playedBest)
+    .sort((a, b) => b.g.loss - a.g.loss)
+    .slice(0, 6);
+  anlInfo("Repères : coups à revoir", rows.length
+    ? rows.map(({ g, i }) => `${anlMoveLabel(i)} : perte ${(g.loss / 100).toFixed(2)} pion${g.best ? `, meilleur coup selon Stockfish : ${g.best}` : ""}.`)
+    : ["Aucun coup n’a fait perdre plus d’un pion selon Stockfish."]);
+}
+
+function anlHighlights() {
+  if (!anlNeedGrades()) return;
+  let worst = null;
+  anl.grades.forEach((g, i) => { if (g && (!worst || g.loss > worst.g.loss)) worst = { g, i }; });
+  if (!worst || worst.g.loss <= 0) { anlInfo("Moments forts", ["Aucun moment de forte perte dans cette partie."]); return; }
+  anlGo(worst.i + 1);
+  anlInfo("Moments forts", [
+    `Plus forte perte : ${anlMoveLabel(worst.i)}, −${(worst.g.loss / 100).toFixed(2)} pion (${worst.g.label}).`,
+    worst.g.best && !worst.g.playedBest ? `Meilleur coup selon Stockfish : ${worst.g.best}.` : "Le coup joué était le meilleur selon Stockfish.",
+  ]);
+}
+
+function anlPgnText() {
+  const h = anl.headers || {};
+  const tags = Object.entries(h)
+    .filter(([, v]) => v)
+    .map(([k, v]) => `[${k} "${String(v).replace(/"/g, '\\"')}"]`);
+  const san = anl.line.map((m, i) => `${i % 2 === 0 ? `${Math.floor(i / 2) + 1}. ` : ""}${m.san}`).join(" ");
+  const body = [san, h.Result || "*"].filter(Boolean).join(" ");
+  return `${tags.length ? `${tags.join("\n")}\n\n` : ""}${body}`;
+}
+async function anlShare() {
+  if (!anl.line.length) { anlInfo("Partager", ["Importez ou jouez une partie avant de la partager."]); return; }
+  const text = anlPgnText();
+  if (navigator.share) {
+    try { await navigator.share({ title: "Partie α Chess", text }); return; } catch (err) {
+      if (err && err.name === "AbortError") return;
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+    anlInfo("Partager", ["PGN copié dans le presse-papiers."]);
+  } catch (_) {
+    anlInfo("Partager", ["Copie impossible sur cet appareil. Sélectionnez le PGN ci-dessous :", text]);
+  }
+}
+
+function anlInitExtras() {
+  $("anl-favorite").addEventListener("click", anlToggleFavorite);
+  $("anl-sound").addEventListener("click", anlToggleSound);
+  $("anl-search-toggle").addEventListener("click", anlToggleSearch);
+  $("anl-search-box").addEventListener("input", (e) => {
+    anlSearchTerm = e.target.value.trim().toLowerCase();
+    anlRenderMoves();
+  });
+  $("anl-play").addEventListener("click", anlTogglePlay);
+  $("anl-openings").addEventListener("click", anlOpenings);
+  $("anl-tactics").addEventListener("click", anlTactics);
+  $("anl-highlights").addEventListener("click", anlHighlights);
+  $("anl-share").addEventListener("click", anlShare);
+  document.addEventListener("keydown", (e) => {
+    const info = $("anl-review-info");
+    if (e.key === "Escape" && !info.hidden) info.hidden = true;
+  });
+}
+
 function anlInit() {
   anlInitCoachAvatar();
+  anlInitExtras();
   $("anl-first").addEventListener("click", () => anlGo(0));
   $("anl-prev").addEventListener("click", () => anlGo(anl.ply - 1));
   $("anl-next").addEventListener("click", () => anlGo(anl.ply + 1));
@@ -3188,11 +3455,11 @@ function anlInit() {
   });
 
   $("anl-import-fen").addEventListener("click", () => {
-    const fen = $("anl-fen").value.trim();
+    let fen;
     try {
-      new Chess(fen);
+      fen = anlValidateFen($("anl-fen").value);
     } catch (err) {
-      anlShowImportMsg("FEN invalide.", false);
+      anlShowImportMsg(`FEN invalide : ${err.message}.`, false);
       $("anl-import-msg").classList.remove("hidden");
       return;
     }

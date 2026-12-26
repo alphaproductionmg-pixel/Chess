@@ -32,7 +32,18 @@
     .anl-row .board-container { flex: 1; min-width: 0; }
     .anl-bar { position: relative; width: 22px; flex: 0 0 22px; border-radius: 6px; overflow: hidden; background: #1f2937; border: 1px solid rgba(148,163,184,.3); }
     .anl-bar-fill { position: absolute; left: 0; right: 0; bottom: 0; height: 50%; background: #f1f5f9; transition: height .3s ease; }
-    .anl-bar-tag { position: absolute; left: 0; right: 0; bottom: 4px; text-align: center; font-size: .65rem; font-weight: 700; color: #0f172a; }
+    .anl-bar-tag { position: absolute; left: 0; right: 0; bottom: 4px; text-align: center; font-size: .65rem; font-weight: 700; color: #f8fafc; text-shadow: 0 0 3px #000, 0 0 2px #000; }
+    .anl-pal .anl-topbar { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; }
+    .anl-pal .anl-topbar strong { flex: 1; font-size: .95rem; }
+    .anl-pal .anl-tool { background: none; border: 1px solid rgba(148,163,184,.35); border-radius: 8px; color: inherit; min-width: 36px; min-height: 36px; cursor: pointer; font-size: .95rem; }
+    .anl-pal .anl-tool.is-on { border-color: #FFC14F; color: #FFC14F; }
+    .anl-pal .anl-tool:focus-visible, .anl-pal .anl-links button:focus-visible { outline: 2px solid #FFC14F; outline-offset: 2px; }
+    .anl-pal .anl-search { width: 100%; margin-bottom: 8px; }
+    .anl-pal .anl-links { flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+    .anl-pal .anl-info { margin: 8px 0; padding: 10px 12px; border-radius: 10px; background: rgba(148,163,184,.10); font-size: .9rem; }
+    .anl-pal .anl-info ul { margin: 6px 0 0 18px; padding: 0; }
+    .anl-pal .anl-info .review-info-close { margin-top: 8px; }
+    .anl-pal .anl-license { font-size: .8rem; line-height: 1.4; }
     .anl-opening { font-size: .9rem; color: #c4b5fd; margin: 8px 0 0; text-align: center; min-height: 1.2em; }
     .anl-stats { width: 100%; border-collapse: collapse; font-size: .85rem; margin-bottom: 10px; }
     .anl-stats th, .anl-stats td { padding: 4px 6px; border-bottom: 1px solid rgba(148,163,184,.15); text-align: right; }
@@ -472,6 +483,7 @@
               <span id="anl-counter" class="muted">0 / 0</span>
               <button class="btn tiny" id="anl-next" title="Coup suivant (→)">▶</button>
               <button class="btn tiny" id="anl-last" title="Fin">⏭</button>
+              <button class="btn tiny" id="anl-play" aria-label="Lire les coups" title="Lecture automatique">▶ Lire</button>
               <button class="btn tiny" id="anl-flip">↻ Inverser</button>
             </div>
             <div class="anl-chart-wrap">
@@ -488,9 +500,22 @@
           </div>
 
           <aside class="side-panel card">
+            <div class="anl-topbar">
+              <strong>Bilan</strong>
+              <button type="button" class="anl-tool" id="anl-favorite" aria-pressed="false" aria-label="Ajouter aux favoris" title="Ajouter aux favoris">♡</button>
+              <button type="button" class="anl-tool is-on" id="anl-sound" aria-pressed="true" aria-label="Son activé" title="Son des coups">🔊</button>
+              <button type="button" class="anl-tool" id="anl-search-toggle" aria-expanded="false" aria-controls="anl-search-box" aria-label="Rechercher un coup" title="Rechercher un coup">🔍</button>
+            </div>
+            <input type="search" id="anl-search-box" class="anl-search" placeholder="Rechercher un coup (ex. Nf3)" aria-label="Rechercher un coup" hidden />
             <div class="anl-eval-val" id="anl-eval">0.00</div>
             <div class="anl-eval-sub" id="anl-eval-sub">—</div>
             <div id="anl-best" class="best-move-box"><span>Meilleur coup : —</span></div>
+            <div class="panel-actions anl-links" role="group" aria-label="Repères d’analyse">
+              <button type="button" class="btn tiny" id="anl-openings">Ouvertures</button>
+              <button type="button" class="btn tiny" id="anl-tactics">Repères</button>
+              <button type="button" class="btn tiny" id="anl-highlights">Moments forts</button>
+            </div>
+            <section id="anl-review-info" class="anl-info" aria-live="polite" hidden></section>
             <div id="anl-coach-card" class="anl-coach" hidden>
               <div class="anl-coach-head">
                 <div class="anl-coach-avatar-wrap">
@@ -522,6 +547,7 @@
               <ol id="anl-suggest" class="anl-suggest"><li class="anl-sugg-empty">Lance une analyse pour afficher les variantes du moteur.</li></ol>
             </section>
             <p id="anl-engine-status" class="muted" style="font-size:.85rem;margin:8px 0;"></p>
+            <p class="muted anl-license">Moteur : Stockfish 19 Lite, licence <strong>GPL-3.0</strong>. <a href="LICENSE-STOCKFISH.txt" target="_blank" rel="noopener">Texte de la licence</a> · <a href="NOTICE.md" target="_blank" rel="noopener">Mentions tierces</a>. Le commentaire de l’entraîneur est calculé par l’application à partir des évaluations Stockfish : ce n’est pas un texte natif de Stockfish.</p>
             <div class="panel-actions" style="margin-bottom:10px;">
               <button class="btn tiny" id="anl-engine-toggle">Moteur : activé</button>
               <label class="solo-label" style="margin:0;">Profondeur
@@ -540,6 +566,7 @@
             <div class="panel-actions">
               <button class="btn primary" id="anl-analyze-all">🔎 Corriger toute la partie</button>
               <button class="btn" id="anl-reset-start">Début</button>
+              <button class="btn" id="anl-share">Partager le PGN</button>
               <button class="btn ghost" id="anl-clear">Vider</button>
             </div>
             <p id="anl-progress" class="form-info hidden"></p>

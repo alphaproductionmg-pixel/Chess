@@ -119,13 +119,22 @@ Menu **🔍 Analyse** :
   Jouer depuis une position antérieure remplace la suite affichée. Promotion automatique en dame.
 - **Import** : collez un PGN (export Lichess, chess.com…) ou choisissez un fichier `.pgn`,
   ou chargez une position **FEN**. Seule la première partie d'un fichier multi-parties est lue.
+  Une FEN illégale est refusée dès l'import avec le motif (roi manquant, pion sur 1re/8e rangée,
+  camp qui n'a pas le trait en échec, etc.).
+- **Outils** : favoris (stockés localement), son des coups (activable), recherche de coup dans la
+  liste, lecture automatique, partage du PGN (ou copie), repères *Ouvertures*, *Repères* (coups à
+  revoir, selon Stockfish) et *Moments forts*. Aucune horloge n'est affichée : le PGN importé ne
+  fournit pas les temps de jeu.
 - **Correction par Stockfish** : chaque coup joué (ou importé) reçoit un verdict
   (*Meilleur coup / Bon / Imprécision / Erreur / Gaffe*) d'après la perte d'évaluation
   (seuils 50 / 100 / 200 centipions). « Corriger toute la partie » calcule le bilan
   et liste les erreurs avec le meilleur coup.
 - **Moteur** : Stockfish 19 *lite single-thread* (WASM, ≈1,8 Mo, sans headers COOP/COEP),
-  chargé depuis le paquet npm `stockfish@19.0.2` épinglé sur jsDelivr. Les deux fichiers
-  sont vérifiés par **SRI sha384** avant exécution. Licence GPLv3 (Stockfish).
+  chargé depuis le paquet npm `stockfish@19.0.2`, essayé sur unpkg puis jsDelivr (même fichier).
+  Les deux fichiers sont vérifiés par **SRI sha384** avant exécution.
+  **Licence : GPL-3.0** (Stockfish). Texte : `LICENSE-STOCKFISH.txt` ; mentions tierces : `NOTICE.md`.
+  Le commentaire de l'entraîneur est calculé par l'application à partir des évaluations Stockfish,
+  ce n'est pas un texte natif de Stockfish.
   Si le moteur est indisponible, la vue reste utilisable avec une évaluation heuristique.
 - Aucune donnée de partie n'est envoyée au serveur : l'analyse reste dans le navigateur.
 
