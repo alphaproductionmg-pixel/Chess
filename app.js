@@ -2229,15 +2229,36 @@ $("lock-go-btn").addEventListener("click", () => {
 // Fichiers npm épinglés en version ; octets vérifiés par SRI (sha384) avant usage.
 // Aucune donnée n'est envoyée au serveur : tout reste dans le navigateur.
 // ============================================================
-const SF_JS_URL = "https://cdn.jsdelivr.net/npm/stockfish@19.0.2/bin/stockfish-19-lite-single.js";
 const SF_JS_SRI = "sha384-wqfh5aabHNdE3A9Qn1PfZ8ibKwAiR1Fl6PycOpJjJcUSPEsNdI5/XGmbs0HtYgpo";
-const SF_WASM_URL = "https://cdn.jsdelivr.net/npm/stockfish@19.0.2/bin/stockfish-19-lite-single.wasm";
 const SF_WASM_SRI = "sha384-DvvftEPxgCzGbRwiixCoW4FasRWXnos4yh1FKhm4JUE3SPhNfpMEE1lVCBV0wlVf";
+// Sources essayées dans l'ordre : même fichier npm (stockfish@19.0.2), même SRI.
+// Si une source est bloquée ou modifiée en chemin, la suivante est utilisée.
+const SF_SOURCES = [
+  { name: "jsDelivr", base: "https://cdn.jsdelivr.net/npm/stockfish@19.0.2/bin/" },
+  { name: "unpkg", base: "https://unpkg.com/stockfish@19.0.2/bin/" },
+];
 
 async function fetchVerified(url, sri) {
   const res = await fetch(url, { integrity: sri, mode: "cors", credentials: "omit" });
-  if (!res.ok) throw new Error(`téléchargement du moteur impossible (HTTP ${res.status})`);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.arrayBuffer();
+}
+
+// Télécharge le moteur (JS + WASM) depuis la première source qui répond avec le bon contenu.
+async function sfDownload() {
+  const errors = [];
+  for (const src of SF_SOURCES) {
+    try {
+      const [js, wasm] = await Promise.all([
+        fetchVerified(`${src.base}stockfish-19-lite-single.js`, SF_JS_SRI),
+        fetchVerified(`${src.base}stockfish-19-lite-single.wasm`, SF_WASM_SRI),
+      ]);
+      return { js, wasm };
+    } catch (err) {
+      errors.push(`${src.name} : ${err.message || err}`);
+    }
+  }
+  throw new Error(`moteur introuvable (${errors.join(" ; ")}). Vérifiez votre connexion ou désactivez le bloqueur de scripts pour ce site.`);
 }
 
 // Moteur UCI : une seule requête à la fois, cache par (FEN, profondeur).
@@ -2269,12 +2290,11 @@ function sfHandshake(cmd, re) {
 }
 
 function sfStart() {
-  if (sfEngine.failed) return Promise.reject(new Error(sfEngine.failed));
   if (sfEngine.ready) return sfEngine.ready;
   sfEngine.status = "loading";
   sfEngine.ready = (async () => {
     if (typeof Worker === "undefined" || typeof Blob === "undefined") throw new Error("Web Workers non disponibles");
-    const [js, wasm] = await Promise.all([fetchVerified(SF_JS_URL, SF_JS_SRI), fetchVerified(SF_WASM_URL, SF_WASM_SRI)]);
+    const { js, wasm } = await sfDownload();
     const jsUrl = URL.createObjectURL(new Blob([js], { type: "text/javascript" }));
     const wasmUrl = URL.createObjectURL(new Blob([wasm], { type: "application/wasm" }));
     // Le moteur lit l'URL de son .wasm dans le fragment (#) de son URL de Worker.
@@ -2285,6 +2305,7 @@ function sfStart() {
     await sfHandshake("isready", /^readyok/);
     sfEngine.status = "ready";
   })().catch((err) => {
+    // Échec non définitif : la prochaine évaluation réessaie le téléchargement.
     sfEngine.status = "error";
     sfEngine.failed = err.message || String(err);
     sfEngine.ready = null;
@@ -2663,6 +2684,7 @@ function anlUpdateEval() {
     .catch((err) => {
       if (token !== anlEvalToken) return;
       anlRenderEval(heuristic(), `Moteur indisponible (${err.message}) — évaluation heuristique`, null);
+      anlRenderPanel();
       anlRenderDetail();
     });
 }
