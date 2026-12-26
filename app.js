@@ -2306,7 +2306,9 @@ function sfParse(infoLine, best, fen) {
   // Score exprimé du point de vue du camp au trait → converti en point de vue des Blancs.
   let mateWhite = null;
   if (mate !== null) mateWhite = mate === 0 ? (white ? -1 : 1) : sign * mate;
-  return { best: best && best.length >= 4 ? best : null, cpWhite: sign * cp, mateWhite };
+  const pvm = infoLine ? / pv (.+)$/.exec(infoLine) : null;
+  const pv = pvm ? pvm[1].trim().split(" ").filter((u) => /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(u)) : [];
+  return { best: best && best.length >= 4 ? best : null, cpWhite: sign * cp, mateWhite, pv };
 }
 
 const sfPending = new Map(); // clé → promesse : évite de calculer deux fois la même position
@@ -2417,7 +2419,11 @@ async function anlGradeAt(i) {
   const bestSan = playedBest ? entry.san : sanOf(before, b.best);
   let level = ANL_LEVELS.find((l) => loss < l.max);
   if (playedBest) level = { id: "best", label: "Meilleur coup" };
-  return { after, loss, id: level.id, label: level.label, best: bestSan, playedBest, mover: moverWhite ? "w" : "b" };
+  else if (anlInBook(after) && loss < 50) level = { id: "book", label: "Théorie" };
+  return {
+    after, loss, id: level.id, label: level.label, best: bestSan, playedBest, mover: moverWhite ? "w" : "b",
+    bestUci: b.best, pvUci: b.pv || [], cpBefore: bw, cpAfter: aw,
+  };
 }
 
 function anlStoreGrade(i, g) {
@@ -2589,16 +2595,10 @@ function anlRenderPanel() {
   }[sfEngine.status];
   $("anl-engine-status").textContent = anl.engineOn ? statusText : "Moteur désactivé — évaluation heuristique";
 
-  const mistakes = [];
-  const summary = { w: { imp: 0, err: 0, gaffe: 0 }, b: { imp: 0, err: 0, gaffe: 0 } };
-  anl.grades.forEach((g, i) => {
-    if (!g) return;
-    if (g.id === "imp" || g.id === "err" || g.id === "gaffe") summary[g.mover][g.id]++;
-    if (g.id === "err" || g.id === "gaffe") mistakes.push({ i, g });
-  });
-  $("anl-summary").textContent = anl.grades.some(Boolean)
-    ? `Blancs : ${summary.w.imp} imprécision(s), ${summary.w.err} erreur(s), ${summary.w.gaffe} gaffe(s) · Noirs : ${summary.b.imp} imprécision(s), ${summary.b.err} erreur(s), ${summary.b.gaffe} gaffe(s)`
-    : "Lancez « Corriger toute la partie » pour évaluer chaque coup.";
+  const mistakes = anl.grades
+    .map((g, i) => (g && (g.id === "err" || g.id === "gaffe") ? { i, g } : null))
+    .filter(Boolean);
+  anlRenderStats();
 
   const list = $("anl-mistakes");
   list.innerHTML = "";
@@ -2619,10 +2619,22 @@ function anlRenderPanel() {
   });
 }
 
-function anlRenderEval(text, sub, best) {
+const ANL_BAR_K = 0.00368208; // même échelle que lichess : probabilité de victoire selon le score
+
+function anlWhitePct(ev) {
+  if (ev.mateWhite !== null) return ev.mateWhite > 0 ? 100 : 0;
+  return 50 + 50 * (2 / (1 + Math.exp(-ANL_BAR_K * ev.cpWhite)) - 1);
+}
+
+function anlRenderEval(ev, sub, bestSan) {
+  const text = ev.mateWhite !== null
+    ? `${ev.mateWhite >= 0 ? "+" : "-"}M${Math.abs(ev.mateWhite)}`
+    : `${ev.cpWhite > 0 ? "+" : ""}${(ev.cpWhite / 100).toFixed(2)}`;
   $("anl-eval").textContent = text;
-  $("anl-best").textContent = best ? `Meilleur coup : ${best}` : "Meilleur coup : —";
   $("anl-eval-sub").textContent = sub;
+  $("anl-best").textContent = bestSan ? `Meilleur coup : ${bestSan}` : "Meilleur coup : —";
+  $("anl-bar-fill").style.height = `${anlWhitePct(ev).toFixed(1)}%`;
+  $("anl-bar-tag").textContent = text;
 }
 
 function anlUpdateEval() {
@@ -2630,21 +2642,28 @@ function anlUpdateEval() {
   const fen = anlFenAt(anl.ply);
   const heuristic = () => {
     const cp = evaluateSolo(anlChessAt(anl.ply));
-    return `${cp > 0 ? "+" : ""}${(cp / 100).toFixed(2)}`;
+    return { cpWhite: cp, mateWhite: null };
   };
-  if (!anl.engineOn) { anlRenderEval(heuristic(), "Évaluation heuristique (moteur désactivé)", null); return; }
-  anlRenderEval("…", "Calcul en cours…", null);
+  anl.cur = { fen, pv: [], best: null };
+  if (!anl.engineOn) {
+    anlRenderEval(heuristic(), "Évaluation heuristique (moteur désactivé)", null);
+    anlRenderDetail();
+    return;
+  }
+  $("anl-eval-sub").textContent = "Calcul en cours…";
   sfEvaluate(fen, anl.depth)
     .then((ev) => {
       if (token !== anlEvalToken) return;
       const bestSan = sanOf(fen, ev.best);
-      anlRenderEval(sfEvalText(ev), `Stockfish 19 · profondeur ${anl.depth}`, bestSan);
+      anl.cur = { fen, pv: ev.pv || [], best: ev.best };
+      anlRenderEval(ev, `Stockfish 19 · profondeur ${anl.depth}`, bestSan);
       anlRenderPanel();
+      anlRenderDetail();
     })
     .catch((err) => {
       if (token !== anlEvalToken) return;
       anlRenderEval(heuristic(), `Moteur indisponible (${err.message}) — évaluation heuristique`, null);
-      anlRenderPanel();
+      anlRenderDetail();
     });
 }
 
@@ -2652,8 +2671,175 @@ function anlRefresh() {
   anlRenderBoard();
   anlRenderMoves();
   anlRenderPanel();
+  anlRenderOpening();
+  anlRenderDetail();
   anlUpdateEval();
 }
+
+// ============================================================
+// ANALYSE v2 — ouvertures (référentiel Lichess CC0), explications, statistiques
+// ============================================================
+const OPEN_MAP = new Map();
+function openingBook() {
+  if (OPEN_MAP.size === 0 && Array.isArray(window.ALPHA_OPENINGS)) {
+    for (const [key, eco, name] of window.ALPHA_OPENINGS) OPEN_MAP.set(key, { eco, name });
+  }
+  return OPEN_MAP;
+}
+function fenKey(fen) { return fen.split(" ").slice(0, 4).join(" "); }
+function anlInBook(fen) { return openingBook().has(fenKey(fen)); }
+
+// Ouverture la plus avancée atteinte jusqu'à ce coup.
+function anlOpeningAt(ply) {
+  const book = openingBook();
+  if (!book.size) return null;
+  for (let k = ply; k >= 0; k--) {
+    const hit = book.get(fenKey(anlFenAt(k)));
+    if (hit) return hit;
+  }
+  return null;
+}
+
+function anlRenderOpening() {
+  const el = $("anl-opening");
+  if (!el) return;
+  if (!openingBook().size) { el.textContent = ""; return; }
+  const hit = anlOpeningAt(anl.ply);
+  el.textContent = hit ? `Ouverture : ${hit.name} (${hit.eco})` : (anl.ply > 0 ? "Hors théorie" : "");
+}
+
+const ANL_PIECE_FR = { p: "pion", n: "cavalier", b: "fou", r: "tour", q: "dame", k: "roi" };
+const ANL_CENTRE = ["c4", "c5", "d4", "d5", "e4", "e5", "f4", "f5"];
+
+// Explication rule-based d'un coup (heuristique, pas une analyse moteur).
+function anlExplainMove(fenBefore, uci) {
+  const c = new Chess(fenBefore);
+  let mv;
+  try { mv = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }); } catch (_) { return []; }
+  const parts = [];
+  const moveNo = Number(fenBefore.split(" ")[5] || 1);
+  const castle = mv.flags.includes("k") || mv.flags.includes("q");
+  if (castle) parts.push("Roque : le roi se met à l'abri et la tour se centralise.");
+  if (mv.captured) parts.push(`Capture ${ANL_PIECE_FR[mv.captured]} en ${mv.to}.`);
+  if (mv.promotion) parts.push(`Promotion : le pion devient ${ANL_PIECE_FR[mv.promotion]}.`);
+  if (mv.san.includes("#")) parts.push("Mat !");
+  else if (mv.san.includes("+")) parts.push("Met le roi adverse en échec.");
+  if (!mv.captured && !mv.promotion && !castle) {
+    const homeRank = mv.color === "w" ? "1" : "8";
+    if ((mv.piece === "n" || mv.piece === "b") && mv.from[1] === homeRank) {
+      parts.push(`Développe le ${ANL_PIECE_FR[mv.piece]}.`);
+    } else if (mv.piece === "k" && moveNo <= 10) {
+      parts.push("Déplace le roi tôt : cela retarde souvent le roque.");
+    } else if (mv.piece === "q" && moveNo <= 4) {
+      parts.push("Sort la dame tôt : elle peut être harcelée par l'adversaire.");
+    } else if (ANL_CENTRE.includes(mv.to)) {
+      parts.push(`Occupe la case centrale ${mv.to}.`);
+    }
+  }
+  if (!parts.length) parts.push(`Améliore la position du ${ANL_PIECE_FR[mv.piece]} (${mv.from} → ${mv.to}).`);
+  return parts;
+}
+
+// Ligne en notation SAN avec numéros de coups.
+function anlPvSan(fen, uciList, max = 8) {
+  const c = new Chess(fen);
+  const sans = [];
+  for (const u of uciList.slice(0, max)) {
+    let mv;
+    try { mv = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }); } catch (_) { break; }
+    sans.push(mv.san);
+  }
+  const start = Number(fen.split(" ")[5] || 1);
+  const whiteFirst = fen.split(" ")[1] === "w";
+  return sans.map((san, i) => {
+    const isWhite = whiteFirst ? i % 2 === 0 : i % 2 === 1;
+    const num = start + Math.floor((i + (whiteFirst ? 0 : 1)) / 2);
+    if (isWhite) return `${num}. ${san}`;
+    return i === 0 ? `${num}… ${san}` : san;
+  }).join(" ");
+}
+
+const ANL_CATS = [
+  { id: "best", label: "Meilleur coup", color: "#34d399" },
+  { id: "book", label: "Théorie", color: "#60a5fa" },
+  { id: "ok", label: "Bon", color: "#94a3b8" },
+  { id: "imp", label: "Imprécision", color: "#fbbf24" },
+  { id: "err", label: "Erreur", color: "#fb923c" },
+  { id: "gaffe", label: "Gaffe", color: "#f87171" },
+];
+
+function anlRenderStats() {
+  const table = $("anl-table");
+  if (!table) return;
+  const stats = { w: { n: 0, loss: 0, cnt: {} }, b: { n: 0, loss: 0, cnt: {} } };
+  anl.grades.forEach((g) => {
+    if (!g) return;
+    const s = stats[g.mover];
+    s.n++;
+    s.loss += g.loss;
+    s.cnt[g.id] = (s.cnt[g.id] || 0) + 1;
+  });
+  if (!anl.grades.some(Boolean)) {
+    table.innerHTML = '<p class="muted">Lancez « Corriger toute la partie » pour classer chaque coup.</p>';
+    return;
+  }
+  const row = (label, color, w, b) => `<tr><td><span class="anl-dot" style="background:${color}"></span>${label}</td><td>${w}</td><td>${b}</td></tr>`;
+  const rows = ANL_CATS.map((c) => row(c.label, c.color, stats.w.cnt[c.id] || 0, stats.b.cnt[c.id] || 0)).join("");
+  const acpl = (s) => (s.n ? `${Math.round(s.loss / s.n)} cp` : "—");
+  table.innerHTML = `<table class="anl-stats"><thead><tr><th></th><th>Blancs</th><th>Noirs</th></tr></thead><tbody>${rows}`
+    + `<tr class="anl-acpl"><td>Perte moyenne</td><td>${acpl(stats.w)}</td><td>${acpl(stats.b)}</td></tr></tbody></table>`;
+}
+
+// Détail du coup courant : verdict, explication, meilleur coup et suite recommandée.
+function anlRenderDetail() {
+  const box = $("anl-detail");
+  if (!box) return;
+  box.innerHTML = "";
+  const add = (tag, text, cls) => {
+    const el = document.createElement(tag);
+    if (cls) el.className = cls;
+    el.textContent = text;
+    box.appendChild(el);
+    return el;
+  };
+  if (anl.ply === 0) {
+    add("p", "Position de départ. Jouez un coup, ou cliquez sur un coup de la liste pour voir son explication.", "muted");
+  } else {
+    const entry = anl.line[anl.ply - 1];
+    const before = anlFenAt(anl.ply - 1);
+    const g = anl.grades[anl.ply - 1];
+    const moveNo = `${Math.floor((anl.ply - 1) / 2) + 1}${(anl.ply - 1) % 2 === 0 ? "." : "…"}`;
+    add("h4", `${moveNo} ${entry.san}${g ? ` — ${g.label}` : ""}`);
+    if (g) {
+      const lossTxt = g.loss > 0 ? ` · perte ${(g.loss / 100).toFixed(2)} pion` : "";
+      add("p", `Évaluation : ${(g.cpBefore / 100).toFixed(2)} → ${(g.cpAfter / 100).toFixed(2)}${lossTxt}`, "muted");
+    } else {
+      add("p", "Lancez la correction pour obtenir le verdict Stockfish.", "muted");
+    }
+    const ul = document.createElement("ul");
+    ul.className = "anl-expl";
+    anlExplainMove(before, entry.uci).forEach((t) => { const li = document.createElement("li"); li.textContent = t; ul.appendChild(li); });
+    box.appendChild(ul);
+    const opening = anlOpeningAt(anl.ply);
+    if (opening) add("p", `Ouverture : ${opening.name} (${opening.eco})`, "muted");
+    if (g && g.playedBest) add("p", "Vous avez joué le meilleur coup selon Stockfish. ✓");
+    if (g && !g.playedBest && g.best) {
+      add("p", `Meilleur coup : ${g.best}`, "anl-best-line");
+      const bestUci = g.bestUci;
+      if (bestUci) {
+        const ul2 = document.createElement("ul");
+        ul2.className = "anl-expl";
+        anlExplainMove(before, bestUci).forEach((t) => { const li = document.createElement("li"); li.textContent = t; ul2.appendChild(li); });
+        box.appendChild(ul2);
+      }
+      if (g.pvUci && g.pvUci.length) add("p", `Suite : ${anlPvSan(before, g.pvUci)}`, "muted");
+    }
+  }
+  if (anl.cur && anl.cur.pv && anl.cur.pv.length && anl.cur.fen === anlFenAt(anl.ply)) {
+    add("p", `Suite recommandée ici : ${anlPvSan(anl.cur.fen, anl.cur.pv)}`, "anl-best-line");
+  }
+}
+
 
 // ---------- import (PGN / FEN) ----------
 function anlShowImportMsg(msg, ok) {

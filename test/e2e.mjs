@@ -227,6 +227,7 @@ function createMockClient() {
 // ==================== ONGLET (DOM + app.js) ====================
 const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const parcoursSrc = fs.readFileSync(new URL("../parcours.js", import.meta.url), "utf8");
+const openingsSrc = fs.readFileSync(new URL("../openings.js", import.meta.url), "utf8");
 const appSrc = fs
   .readFileSync(new URL("../app.js", import.meta.url), "utf8")
   .replace(/import\s*\{\s*Chess\s*\}\s*from\s*"[^"]+";/, "const { Chess } = window.__ChessLib;");
@@ -243,6 +244,7 @@ function makeTab() {
   w.__ChessLib = { Chess };
   w.confirm = () => true;
   w.eval(parcoursSrc);
+  w.eval(openingsSrc);
   w.eval(appSrc);
   const $ = (id) => w.document.getElementById(id);
   const qs = (sel) => w.document.querySelector(sel);
@@ -873,6 +875,22 @@ console.log("\n— Analyse : échiquier libre, import PGN/FEN, moteur Stockfish 
   C.$("anl-fen").value = "pas une fen";
   C.click("anl-import-fen"); await C.wait(30);
   check("import : FEN invalide signalée", C.$("anl-import-msg").textContent === "FEN invalide.");
+
+  // --- v2 : ouverture, explication, classement, barre (sans moteur) ---
+  C.$("anl-pgn").value = "1. e4 e5 2. Nf3 Nc6 3. Bb5 a6";
+  C.click("anl-import-pgn"); await C.wait(60);
+  C.click("anl-last"); await C.wait(40);
+  check("ouverture : nom reconnu (Ruy Lopez, code C)", /Ruy Lopez.*\(C\d\d\)/.test(C.$("anl-opening").textContent), C.$("anl-opening").textContent);
+  C.click("anl-prev"); await C.wait(30); // position après 3.Bb5
+  check("explication : 3.Bb5 → « Développe le fou »", /Développe le fou/.test(C.$("anl-detail").textContent), C.$("anl-detail").textContent.slice(0, 160));
+  C.click("anl-first"); await C.wait(30);
+  C.click("anl-next"); await C.wait(30); // après 1.e4
+  check("explication : 1.e4 occupe le centre", /centrale e4/.test(C.$("anl-detail").textContent), C.$("anl-detail").textContent.slice(0, 160));
+  for (let k = 0; k < 100 && !/Stockfish|heuristique/.test(C.$("anl-eval-sub").textContent); k++) await C.wait(100);
+  check("barre : hauteur définie", /%$/.test(C.$("anl-bar-fill").style.height), C.$("anl-bar-fill").style.height);
+  check("barre : étiquette d'évaluation", C.$("anl-bar-tag").textContent.length > 0);
+  check("classement : tableau présent", C.$("anl-table").textContent.length > 0);
+  C.click("anl-last"); await C.wait(40);
 
   // importer la partie de test pour la correction
   C.$("anl-pgn").value = '[White "Alice"]\n[Black "Bob"]\n[Result "1-0"]\n\n1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 1-0';
