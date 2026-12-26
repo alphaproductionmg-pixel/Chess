@@ -1,2 +1,7 @@
 node_modules/
 *.tgz
+google_drive/
+scratch/
+keystore/
+*.apk
+*.idsig
