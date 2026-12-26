@@ -2309,13 +2309,19 @@ function sfParse(infoLine, best, fen) {
   return { best: best && best.length >= 4 ? best : null, cpWhite: sign * cp, mateWhite };
 }
 
+const sfPending = new Map(); // clé → promesse : évite de calculer deux fois la même position
 function sfEvaluate(fen, depth) {
   const key = `${depth}|${fen}`;
   if (sfEngine.cache.has(key)) return Promise.resolve(sfEngine.cache.get(key));
-  return new Promise((resolve, reject) => {
+  if (sfPending.has(key)) return sfPending.get(key);
+  const p = new Promise((resolve, reject) => {
     sfEngine.queue.push({ fen, depth, key, resolve, reject });
     sfPump();
   });
+  sfPending.set(key, p);
+  const clear = () => sfPending.delete(key);
+  p.then(clear, clear);
+  return p;
 }
 
 async function sfPump() {
