@@ -2270,6 +2270,7 @@ const sfEngine = {
   job: null,             // requête en cours (poignée de main ou évaluation)
   queue: [],
   busy: false,
+  multipv: 1,            // valeur courante de MultiPV dans le worker
   cache: new Map(),
 };
 
@@ -2277,7 +2278,12 @@ function sfOnLine(line) {
   const j = sfEngine.job;
   if (!j) return;
   if (j.hs) { if (j.hs.test(line)) j.done(); return; }
-  if (line.startsWith("info") && / score (cp|mate) /.test(line)) j.last = line;
+  if (line.startsWith("info") && / score (cp|mate) /.test(line)) {
+    const mp = / multipv (\d+)/.exec(line);
+    const rank = mp ? Number(mp[1]) : 1;
+    j.lines[rank] = line;
+    if (rank === 1) j.last = line;
+  }
   if (line.startsWith("bestmove")) j.done(line.split(" ")[1]);
 }
 
@@ -2299,6 +2305,7 @@ function sfStart() {
     const wasmUrl = URL.createObjectURL(new Blob([wasm], { type: "application/wasm" }));
     // Le moteur lit l'URL de son .wasm dans le fragment (#) de son URL de Worker.
     sfEngine.worker = new Worker(`${jsUrl}#${encodeURIComponent(wasmUrl)}`);
+    sfEngine.multipv = 1;
     sfEngine.worker.onmessage = (ev) => sfOnLine(String(ev.data));
     sfEngine.worker.onerror = () => { sfEngine.failed = "le moteur a planté"; };
     await sfHandshake("uci", /^uciok/);
@@ -2329,16 +2336,18 @@ function sfParse(infoLine, best, fen) {
   if (mate !== null) mateWhite = mate === 0 ? (white ? -1 : 1) : sign * mate;
   const pvm = infoLine ? / pv (.+)$/.exec(infoLine) : null;
   const pv = pvm ? pvm[1].trim().split(" ").filter((u) => /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(u)) : [];
-  return { best: best && best.length >= 4 ? best : null, cpWhite: sign * cp, mateWhite, pv };
+  const validUci = best && /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(best) ? best : null; // « (none) » = position terminale
+  return { best: validUci, cpWhite: sign * cp, mateWhite, pv };
 }
 
 const sfPending = new Map(); // clé → promesse : évite de calculer deux fois la même position
-function sfEvaluate(fen, depth) {
-  const key = `${depth}|${fen}`;
+function sfKey(fen, depth, multipv) { return `${depth}|${multipv}|${fen}`; }
+function sfEvaluate(fen, depth, multipv = 1) {
+  const key = sfKey(fen, depth, multipv);
   if (sfEngine.cache.has(key)) return Promise.resolve(sfEngine.cache.get(key));
   if (sfPending.has(key)) return sfPending.get(key);
   const p = new Promise((resolve, reject) => {
-    sfEngine.queue.push({ fen, depth, key, resolve, reject });
+    sfEngine.queue.push({ fen, depth, multipv, key, resolve, reject });
     sfPump();
   });
   sfPending.set(key, p);
@@ -2347,29 +2356,56 @@ function sfEvaluate(fen, depth) {
   return p;
 }
 
+function sfIllegal(fen) {
+  const parts = fen.split(" ");
+  parts[1] = parts[1] === "w" ? "b" : "w"; // on inverse le trait : le camp qui vient de jouer doit être hors d'échec
+  parts[3] = "-";
+  return new Chess(parts.join(" ")).isCheck();
+}
+
 async function sfPump() {
   if (sfEngine.busy) return;
   const task = sfEngine.queue.shift();
   if (!task) return;
   sfEngine.busy = true;
   try {
+    // Position illégale (le camp qui n'a pas le trait est en échec) : pas d'appel au moteur, pas de score inventé.
+    if (sfIllegal(task.fen)) throw new Error("position illégale : le camp qui ne joue pas est en échec");
     await sfStart();
-    const { best, last } = await new Promise((resolve, reject) => {
+    if (sfEngine.multipv !== task.multipv) {
+      sfEngine.worker.postMessage(`setoption name MultiPV value ${task.multipv}`);
+      sfEngine.multipv = task.multipv;
+    }
+    const { best, last, lines } = await new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error("délai de calcul dépassé")), 30000);
       sfEngine.job = {
         last: null,
+        lines: {},
         done: (bestMove) => {
           clearTimeout(timer);
-          const jobLast = sfEngine.job ? sfEngine.job.last : null;
+          const job = sfEngine.job;
           sfEngine.job = null;
-          resolve({ best: bestMove, last: jobLast });
+          resolve({ best: bestMove, last: job ? job.last : null, lines: job ? job.lines : {} });
         },
       };
       sfEngine.worker.postMessage(`position fen ${task.fen}`);
       sfEngine.worker.postMessage(`go depth ${task.depth}`);
     });
+    // Aucune ligne d'évaluation : le moteur n'a rien calculé (position illégale, par ex.). Pas de score de remplacement.
+    if (!last) throw new Error("Stockfish n'a pas évalué cette position (position illégale ?)");
+    // Aucun coup renvoyé alors que la partie n'est pas finie : position illégale, pas un score nul.
+    if (!best && !new Chess(task.fen).isGameOver()) throw new Error("Stockfish n'a trouvé aucun coup dans cette position (position illégale ?)");
     const out = sfParse(last, best, task.fen);
+    // Variantes (MultiPV) : chaque rang est une ligne réelle du moteur, avec son premier coup.
+    out.multi = Object.keys(lines).map(Number).sort((a, b) => a - b).slice(0, task.multipv).map((r) => {
+      const v = sfParse(lines[r], null, task.fen);
+      v.best = v.pv[0] || null;
+      return v;
+    });
     sfEngine.cache.set(task.key, out);
+    // Le rang 1 d'une recherche MultiPV est identique à une recherche simple : on le réutilise.
+    const k1 = sfKey(task.fen, task.depth, 1);
+    if (task.multipv > 1 && !sfEngine.cache.has(k1)) sfEngine.cache.set(k1, { ...out, multi: out.multi.slice(0, 1) });
     task.resolve(out);
   } catch (err) {
     sfEngine.job = null;
@@ -2412,6 +2448,10 @@ const anl = {
   engineOn: true,
   depth: 12,
   busy: false,
+  cancel: false,       // annulation demandée pendant la correction complète
+  coachOn: true,       // mode entraîneur
+  gradeErr: null,      // { fen, msg } : échec de comparaison pour la position courante
+  pendingGrades: new Set(),
 };
 let anlEvalToken = 0;
 
@@ -2443,7 +2483,7 @@ async function anlGradeAt(i) {
   else if (anlInBook(after) && loss < 50) level = { id: "book", label: "Théorie" };
   return {
     after, loss, id: level.id, label: level.label, best: bestSan, playedBest, mover: moverWhite ? "w" : "b",
-    bestUci: b.best, pvUci: b.pv || [], cpBefore: bw, cpAfter: aw,
+    bestUci: b.best, pvUci: b.pv || [], cpBefore: bw, cpAfter: aw, evBefore: b, evAfter: a,
   };
 }
 
@@ -2452,31 +2492,52 @@ function anlStoreGrade(i, g) {
 }
 
 async function anlGradeLive(i) {
+  const entry = anl.line[i];
+  if (!entry || anl.pendingGrades.has(entry.fen)) return;
+  anl.pendingGrades.add(entry.fen);
   try {
     const g = await anlGradeAt(i);
     if (anl.line[i] && anl.line[i].fen === g.after) { anl.grades[i] = g; anlRefresh(); }
-  } catch (_) { /* moteur indisponible : coup non corrigé, l'app reste utilisable */ }
+  } catch (err) {
+    // Moteur indisponible : le coup reste non corrigé, sans évaluation de remplacement.
+    anl.gradeErr = { fen: entry.fen, msg: err.message || String(err) };
+    anlRenderCoach();
+  } finally {
+    anl.pendingGrades.delete(entry.fen);
+  }
 }
 
 async function anlAnalyzeAll() {
-  if (anl.busy) return;
+  if (anl.busy) { anl.cancel = true; return; }
   if (anl.line.length === 0) { toast("Aucune partie à corriger.", "ko"); return; }
   anl.busy = true;
+  anl.cancel = false;
+  const btn = $("anl-analyze-all");
+  const btnLabel = btn.textContent;
+  btn.textContent = "Annuler la correction";
   const prog = $("anl-progress");
   prog.classList.remove("hidden");
   prog.textContent = "Démarrage du moteur…";
+  let done = 0;
   try {
     const total = anl.line.length;
     for (let i = 0; i < total; i++) {
-      prog.textContent = `Correction des coups : ${i + 1} / ${total}`;
+      if (anl.cancel) break;
+      prog.textContent = `Correction des coups : ${i + 1} / ${total} (Stockfish, profondeur ${anl.depth})`;
       anlStoreGrade(i, await anlGradeAt(i));
+      done = i + 1;
+      anlRenderChart();
       if (i % 4 === 3) anlRenderPanel();
     }
-    prog.textContent = `Correction terminée (${total} coups, profondeur ${anl.depth}).`;
+    prog.textContent = anl.cancel
+      ? `Correction annulée après ${done} coup(s) sur ${total}.`
+      : `Correction terminée (${total} coups, profondeur ${anl.depth}).`;
   } catch (err) {
     prog.textContent = `Correction impossible : ${err.message}`;
   } finally {
     anl.busy = false;
+    anl.cancel = false;
+    btn.textContent = btnLabel;
     anlRefresh();
   }
 }
@@ -2492,6 +2553,7 @@ function anlPlay(from, to) {
   anl.line.push({ san: mv.san, uci: from + to + (mv.promotion || ""), fen: c.fen() });
   anl.ply = anl.line.length;
   anl.sel = null;
+  anl.gradeErr = null;
   anlRefresh();
   if (anl.engineOn) anlGradeLive(anl.ply - 1);
 }
@@ -2499,6 +2561,7 @@ function anlPlay(from, to) {
 function anlGo(p) {
   anl.ply = Math.max(0, Math.min(anl.line.length, p));
   anl.sel = null;
+  anl.gradeErr = null;
   anlRefresh();
 }
 
@@ -2614,7 +2677,7 @@ function anlRenderPanel() {
     ready: "Moteur Stockfish 19 Lite : prêt",
     error: `Moteur indisponible : ${sfEngine.failed}`,
   }[sfEngine.status];
-  $("anl-engine-status").textContent = anl.engineOn ? statusText : "Moteur désactivé — évaluation heuristique";
+  $("anl-engine-status").textContent = anl.engineOn ? statusText : "Moteur désactivé — aucune évaluation affichée";
 
   const mistakes = anl.grades
     .map((g, i) => (g && (g.id === "err" || g.id === "gaffe") ? { i, g } : null))
@@ -2658,36 +2721,77 @@ function anlRenderEval(ev, sub, bestSan) {
   $("anl-bar-tag").textContent = text;
 }
 
+// Sans résultat réel du moteur, la barre reste neutre et aucune suggestion n'est inventée.
+function anlSetNeutral(sub) {
+  $("anl-eval").textContent = "—";
+  $("anl-eval-sub").textContent = sub;
+  $("anl-best").textContent = "Meilleur coup : —";
+  $("anl-bar-fill").style.height = "50%";
+  $("anl-bar-tag").textContent = "—";
+  anl.cur = null;
+  anlRenderSuggest([], null, sub);
+}
+
+function anlRenderSuggest(list, fen, emptyText) {
+  const ol = $("anl-suggest");
+  ol.innerHTML = "";
+  if (!list.length) {
+    const li = document.createElement("li");
+    li.className = "anl-sugg-empty";
+    li.textContent = emptyText;
+    ol.appendChild(li);
+    return;
+  }
+  list.slice(0, 3).forEach((c, i) => {
+    const li = document.createElement("li");
+    const san = (c.best && sanOf(fen, c.best)) || "—";
+    const score = sfEvalText({ cpWhite: c.cpWhite, mateWhite: c.mateWhite });
+    const head = document.createElement("div");
+    head.className = "anl-sugg-head";
+    const rank = document.createElement("span");
+    rank.className = "anl-sugg-rank";
+    rank.textContent = `${i + 1}.`;
+    const mv = document.createElement("b");
+    mv.textContent = san;
+    const sc = document.createElement("span");
+    sc.className = "anl-sugg-score";
+    sc.textContent = score;
+    head.append(rank, mv, sc);
+    const line = document.createElement("small");
+    line.className = "anl-sugg-line";
+    line.textContent = anlPvSan(fen, c.pv || [], 6);
+    li.append(head, line);
+    ol.appendChild(li);
+  });
+}
+
 function anlUpdateEval() {
   const token = ++anlEvalToken;
   const fen = anlFenAt(anl.ply);
-  const heuristic = () => {
-    const cp = evaluateSolo(anlChessAt(anl.ply));
-    return { cpWhite: cp, mateWhite: null };
-  };
-  anl.cur = { fen, pv: [], best: null };
   if (!anl.engineOn) {
-    anlRenderEval(heuristic(), "Évaluation heuristique (moteur désactivé)", null);
-    anlRenderDetail();
+    anlSetNeutral("Moteur désactivé : aucune évaluation affichée.");
+    anlRenderChart(); anlRenderDetail();
     return;
   }
-  $("anl-eval-sub").textContent = "Calcul en cours…";
-  sfEvaluate(fen, anl.depth)
+  anlSetNeutral("Calcul Stockfish en cours…");
+  sfEvaluate(fen, anl.depth, 3)
     .then((ev) => {
       if (token !== anlEvalToken) return;
       const bestSan = sanOf(fen, ev.best);
       anl.cur = { fen, pv: ev.pv || [], best: ev.best };
       anlRenderEval(ev, `Stockfish 19 · profondeur ${anl.depth}`, bestSan);
+      anlRenderSuggest(ev.multi || [], fen, "Le moteur n'a renvoyé aucune variante.");
+      anlRenderChart();
       anlRenderPanel();
       anlRenderDetail();
     })
     .catch((err) => {
       if (token !== anlEvalToken) return;
-      anlRenderEval(heuristic(), `Moteur indisponible (${err.message}) — évaluation heuristique`, null);
-      anlRenderPanel();
-      anlRenderDetail();
+      anlSetNeutral(`Moteur indisponible (${err.message}). Aucune évaluation affichée.`);
+      anlRenderChart(); anlRenderPanel(); anlRenderDetail();
     });
 }
+
 
 function anlRefresh() {
   anlRenderBoard();
@@ -2695,7 +2799,86 @@ function anlRefresh() {
   anlRenderPanel();
   anlRenderOpening();
   anlRenderDetail();
+  anlRenderChart();
+  anlRenderCoach();
   anlUpdateEval();
+}
+
+// ---------- graphe d'évaluation : uniquement des scores Stockfish calculés ----------
+function anlRenderChart() {
+  const svg = $("anl-chart-svg");
+  if (!svg) return;
+  const n = anl.line.length;
+  const W = 300, H = 80, PAD = 6;
+  const x = (i) => (n ? (i / n) * W : 0);
+  const y = (cp) => H / 2 - (Math.max(-1000, Math.min(1000, cp)) / 1000) * (H / 2 - PAD);
+  let d = "";
+  let pen = false;
+  let count = 0;
+  for (let i = 0; i <= n; i++) {
+    const ev = sfEngine.cache.get(sfKey(anlFenAt(i), anl.depth, 1));
+    if (!ev) { pen = false; continue; }
+    d += `${pen ? "L" : "M"}${x(i).toFixed(1)},${y(sfWhiteCp(ev)).toFixed(1)} `;
+    pen = true;
+    count++;
+  }
+  $("anl-chart-path").setAttribute("d", d.trim());
+  const cur = $("anl-chart-cur");
+  cur.setAttribute("x1", x(anl.ply).toFixed(1));
+  cur.setAttribute("x2", x(anl.ply).toFixed(1));
+  $("anl-chart-empty").hidden = count > 0;
+  $("anl-chart-count").textContent = n ? `${count} / ${n + 1} positions calculées` : "";
+}
+
+// ---------- mode entraîneur ----------
+const ANL_COACH_NOTE = {
+  best: "Ce coup est celui que Stockfish classe en premier à cette profondeur.",
+  book: "Coup de théorie : la position figure dans le référentiel d'ouvertures et la perte reste faible.",
+  ok: "Coup solide : la perte d'évaluation est faible.",
+  imp: "Imprécision : Stockfish trouve une option qui conserve davantage d'avantage.",
+  err: "Erreur : l'évaluation baisse nettement. Compare avec le meilleur coup proposé.",
+  gaffe: "Gaffe : la position se détériore fortement. Vérifie les pièces non défendues et les menaces directes.",
+};
+
+function anlCoachComment(g, entry) {
+  const parts = [ANL_COACH_NOTE[g.id] || ""];
+  parts.push(`Évaluation avant le coup : ${sfEvalText(g.evBefore)} ; après : ${sfEvalText(g.evAfter)} (points de vue des Blancs).`);
+  if (g.playedBest) parts.push(`${entry.san} est le meilleur coup selon Stockfish.`);
+  else if (g.best) parts.push(`Meilleur coup selon Stockfish : ${g.best}. Perte estimée : ${(g.loss / 100).toFixed(2)} pion.`);
+  return parts.join(" ");
+}
+
+function anlRenderCoach() {
+  const card = $("anl-coach-card");
+  if (!card) return;
+  card.hidden = !anl.coachOn;
+  $("anl-coach-toggle").textContent = `Mode entraîneur : ${anl.coachOn ? "activé" : "désactivé"}`;
+  $("anl-coach-next").disabled = anl.ply >= anl.line.length;
+  if (!anl.coachOn) return;
+  const label = $("anl-coach-label");
+  const text = $("anl-coach-text");
+  if (anl.ply === 0) {
+    label.textContent = "Mode entraîneur";
+    text.textContent = "Avance d'un coup pour obtenir le commentaire sur ce coup.";
+    return;
+  }
+  const entry = anl.line[anl.ply - 1];
+  const g = anl.grades[anl.ply - 1];
+  const moveNo = `${Math.floor((anl.ply - 1) / 2) + 1}${(anl.ply - 1) % 2 === 0 ? "." : "…"}`;
+  if (g) {
+    label.textContent = `${g.label} · ${moveNo} ${entry.san}`;
+    text.textContent = anlCoachComment(g, entry);
+    return;
+  }
+  label.textContent = `${moveNo} ${entry.san}`;
+  if (!anl.engineOn) {
+    text.textContent = "Moteur désactivé : le commentaire a besoin des évaluations Stockfish.";
+  } else if (anl.gradeErr && anl.gradeErr.fen === entry.fen) {
+    text.textContent = `Comparaison impossible : ${anl.gradeErr.msg}. Aucun commentaire n'est inventé.`;
+  } else {
+    text.textContent = "Comparaison avant/après avec Stockfish en cours…";
+    anlGradeLive(anl.ply - 1);
+  }
 }
 
 // ============================================================
@@ -2913,6 +3096,13 @@ function anlInit() {
   $("anl-engine-toggle").addEventListener("click", () => { anl.engineOn = !anl.engineOn; anlRefresh(); });
   $("anl-depth").addEventListener("change", (e) => { anl.depth = Number(e.target.value); anlRefresh(); });
   $("anl-analyze-all").addEventListener("click", () => anlAnalyzeAll());
+  $("anl-coach-next").addEventListener("click", () => anlGo(anl.ply + 1));
+  $("anl-coach-toggle").addEventListener("click", () => { anl.coachOn = !anl.coachOn; anlRefresh(); });
+  $("anl-chart-svg").addEventListener("click", (e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const frac = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+    anlGo(Math.round(frac * anl.line.length));
+  });
 
   $("anl-import-pgn").addEventListener("click", async () => {
     const file = $("anl-file").files[0];

@@ -886,7 +886,7 @@ console.log("\n— Analyse : échiquier libre, import PGN/FEN, moteur Stockfish 
   C.click("anl-first"); await C.wait(30);
   C.click("anl-next"); await C.wait(30); // après 1.e4
   check("explication : 1.e4 occupe le centre", /centrale e4/.test(C.$("anl-detail").textContent), C.$("anl-detail").textContent.slice(0, 160));
-  for (let k = 0; k < 100 && !/Stockfish|heuristique/.test(C.$("anl-eval-sub").textContent); k++) await C.wait(100);
+  for (let k = 0; k < 100 && !/Stockfish|indisponible/.test(C.$("anl-eval-sub").textContent); k++) await C.wait(100);
   check("barre : hauteur définie", /%$/.test(C.$("anl-bar-fill").style.height), C.$("anl-bar-fill").style.height);
   check("barre : étiquette d'évaluation", C.$("anl-bar-tag").textContent.length > 0);
   check("classement : tableau présent", C.$("anl-table").textContent.length > 0);
@@ -914,10 +914,11 @@ console.log("\n— Analyse : échiquier libre, import PGN/FEN, moteur Stockfish 
     check("moteur : évaluation chiffrée", /^[+-](\d+\.\d{2}|M\d+)$/.test(C.$("anl-eval").textContent), C.$("anl-eval").textContent);
     check("moteur : meilleur coup Stockfish", !/—/.test(C.$("anl-best").textContent), C.$("anl-best").textContent);
   } else {
-    // --- sans moteur : la vue reste utilisable, évaluation heuristique ---
+    // --- sans moteur : la vue reste utilisable, aucune évaluation de remplacement ---
     C.w.Worker = undefined;
     C.click("anl-first"); await C.wait(120);
-    check("sans moteur : évaluation heuristique", /heuristique/.test(C.$("anl-eval-sub").textContent), C.$("anl-eval-sub").textContent);
+    check("sans moteur : aucune évaluation affichée", /indisponible/.test(C.$("anl-eval-sub").textContent) && C.$("anl-eval").textContent === "—", C.$("anl-eval-sub").textContent);
+    check("sans moteur : aucune suggestion inventée", /Aucune|aucune|Lance/.test(C.$("anl-suggest").textContent) && !C.$("anl-suggest").querySelector("b"), C.$("anl-suggest").textContent.slice(0, 120));
     C.click("anl-analyze-all"); await C.wait(120);
     check("sans moteur : correction signalée indisponible", /impossible/.test(C.$("anl-progress").textContent), C.$("anl-progress").textContent);
     check("sans moteur : navigation toujours possible", (C.click("anl-last"), C.$("anl-counter").textContent === "7 / 7"));
