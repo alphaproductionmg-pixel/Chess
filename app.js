@@ -58,6 +58,7 @@ const screens = {
   game: $("screen-game"),
   academy: $("screen-academy"),
   settings: $("screen-settings"),
+  analysis: $("screen-analysis"),
 };
 
 function show(name) {
@@ -70,6 +71,7 @@ function show(name) {
   );
   $("nav-sidebar").classList.remove("open");
   if (name === "academy") renderAcademy();
+  if (name === "analysis") anlRefresh();
   if (name === "game" && game) renderAll();
 }
 
@@ -2220,6 +2222,524 @@ $("lock-go-btn").addEventListener("click", () => {
   academy.lesson = null;
   renderAcademy();
 });
+
+// ============================================================
+// ANALYSE — échiquier libre, import PGN / FEN, correction Stockfish
+// Moteur : Stockfish 19 « lite single-thread » (WASM, sans headers COOP/COEP).
+// Fichiers npm épinglés en version ; octets vérifiés par SRI (sha384) avant usage.
+// Aucune donnée n'est envoyée au serveur : tout reste dans le navigateur.
+// ============================================================
+const SF_JS_URL = "https://cdn.jsdelivr.net/npm/stockfish@19.0.2/bin/stockfish-19-lite-single.js";
+const SF_JS_SRI = "sha384-wqfh5aabHNdE3A9Qn1PfZ8ibKwAiR1Fl6PycOpJjJcUSPEsNdI5/XGmbs0HtYgpo";
+const SF_WASM_URL = "https://cdn.jsdelivr.net/npm/stockfish@19.0.2/bin/stockfish-19-lite-single.wasm";
+const SF_WASM_SRI = "sha384-DvvftEPxgCzGbRwiixCoW4FasRWXnos4yh1FKhm4JUE3SPhNfpMEE1lVCBV0wlVf";
+
+async function fetchVerified(url, sri) {
+  const res = await fetch(url, { integrity: sri, mode: "cors", credentials: "omit" });
+  if (!res.ok) throw new Error(`téléchargement du moteur impossible (HTTP ${res.status})`);
+  return res.arrayBuffer();
+}
+
+// Moteur UCI : une seule requête à la fois, cache par (FEN, profondeur).
+const sfEngine = {
+  status: "idle",        // idle | loading | ready | error
+  failed: "",            // message d'erreur persistant (évite de re-télécharger en boucle)
+  worker: null,
+  ready: null,
+  job: null,             // requête en cours (poignée de main ou évaluation)
+  queue: [],
+  busy: false,
+  cache: new Map(),
+};
+
+function sfOnLine(line) {
+  const j = sfEngine.job;
+  if (!j) return;
+  if (j.hs) { if (j.hs.test(line)) j.done(); return; }
+  if (line.startsWith("info") && / score (cp|mate) /.test(line)) j.last = line;
+  if (line.startsWith("bestmove")) j.done(line.split(" ")[1]);
+}
+
+function sfHandshake(cmd, re) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("le moteur ne répond pas")), 20000);
+    sfEngine.job = { hs: re, done: () => { clearTimeout(timer); sfEngine.job = null; resolve(); } };
+    sfEngine.worker.postMessage(cmd);
+  });
+}
+
+function sfStart() {
+  if (sfEngine.failed) return Promise.reject(new Error(sfEngine.failed));
+  if (sfEngine.ready) return sfEngine.ready;
+  sfEngine.status = "loading";
+  sfEngine.ready = (async () => {
+    if (typeof Worker === "undefined" || typeof Blob === "undefined") throw new Error("Web Workers non disponibles");
+    const [js, wasm] = await Promise.all([fetchVerified(SF_JS_URL, SF_JS_SRI), fetchVerified(SF_WASM_URL, SF_WASM_SRI)]);
+    const jsUrl = URL.createObjectURL(new Blob([js], { type: "text/javascript" }));
+    const wasmUrl = URL.createObjectURL(new Blob([wasm], { type: "application/wasm" }));
+    // Le moteur lit l'URL de son .wasm dans le fragment (#) de son URL de Worker.
+    sfEngine.worker = new Worker(`${jsUrl}#${encodeURIComponent(wasmUrl)}`);
+    sfEngine.worker.onmessage = (ev) => sfOnLine(String(ev.data));
+    sfEngine.worker.onerror = () => { sfEngine.failed = "le moteur a planté"; };
+    await sfHandshake("uci", /^uciok/);
+    await sfHandshake("isready", /^readyok/);
+    sfEngine.status = "ready";
+  })().catch((err) => {
+    sfEngine.status = "error";
+    sfEngine.failed = err.message || String(err);
+    sfEngine.ready = null;
+    if (sfEngine.worker) sfEngine.worker.terminate();
+    sfEngine.worker = null;
+    throw err;
+  });
+  return sfEngine.ready;
+}
+
+function sfParse(infoLine, best, fen) {
+  const white = fen.split(" ")[1] === "w";
+  const sign = white ? 1 : -1;
+  let cp = 0;
+  let mate = null;
+  const m = infoLine ? / score (cp|mate) (-?\d+)/.exec(infoLine) : null;
+  if (m && m[1] === "cp") cp = Number(m[2]);
+  if (m && m[1] === "mate") mate = Number(m[2]);
+  // Score exprimé du point de vue du camp au trait → converti en point de vue des Blancs.
+  let mateWhite = null;
+  if (mate !== null) mateWhite = mate === 0 ? (white ? -1 : 1) : sign * mate;
+  return { best: best && best.length >= 4 ? best : null, cpWhite: sign * cp, mateWhite };
+}
+
+function sfEvaluate(fen, depth) {
+  const key = `${depth}|${fen}`;
+  if (sfEngine.cache.has(key)) return Promise.resolve(sfEngine.cache.get(key));
+  return new Promise((resolve, reject) => {
+    sfEngine.queue.push({ fen, depth, key, resolve, reject });
+    sfPump();
+  });
+}
+
+async function sfPump() {
+  if (sfEngine.busy) return;
+  const task = sfEngine.queue.shift();
+  if (!task) return;
+  sfEngine.busy = true;
+  try {
+    await sfStart();
+    const { best, last } = await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("délai de calcul dépassé")), 30000);
+      sfEngine.job = {
+        last: null,
+        done: (bestMove) => {
+          clearTimeout(timer);
+          const jobLast = sfEngine.job ? sfEngine.job.last : null;
+          sfEngine.job = null;
+          resolve({ best: bestMove, last: jobLast });
+        },
+      };
+      sfEngine.worker.postMessage(`position fen ${task.fen}`);
+      sfEngine.worker.postMessage(`go depth ${task.depth}`);
+    });
+    const out = sfParse(last, best, task.fen);
+    sfEngine.cache.set(task.key, out);
+    task.resolve(out);
+  } catch (err) {
+    sfEngine.job = null;
+    task.reject(err);
+  } finally {
+    sfEngine.busy = false;
+    sfPump();
+  }
+}
+
+function sfWhiteCp(ev) {
+  if (ev.mateWhite !== null) return ev.mateWhite > 0 ? 10000 - ev.mateWhite * 100 : -10000 - ev.mateWhite * 100;
+  return ev.cpWhite;
+}
+
+function sfEvalText(ev) {
+  if (ev.mateWhite !== null) return `${ev.mateWhite >= 0 ? "+" : "-"}M${Math.abs(ev.mateWhite)}`;
+  const v = ev.cpWhite / 100;
+  return `${v > 0 ? "+" : ""}${v.toFixed(2)}`;
+}
+
+function sanOf(fen, uci) {
+  if (!uci) return null;
+  try {
+    return new Chess(fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }).san;
+  } catch (_) {
+    return null;
+  }
+}
+
+// ---------- état de la vue Analyse ----------
+const anl = {
+  start: START_FEN,
+  line: [],        // coups affichés : { san, uci, fen } (fen = position après le coup)
+  ply: 0,          // nombre de coups actuellement affichés
+  grades: [],      // grades[i] = verdict du coup i
+  headers: {},
+  sel: null,       // case sélectionnée
+  flipped: false,
+  engineOn: true,
+  depth: 12,
+  busy: false,
+};
+let anlEvalToken = 0;
+
+function anlFenAt(ply) { return ply <= 0 ? anl.start : anl.line[ply - 1].fen; }
+function anlChessAt(ply) { return new Chess(anlFenAt(ply)); }
+
+const ANL_LEVELS = [
+  { max: 50, id: "ok", label: "Bon" },
+  { max: 100, id: "imp", label: "Imprécision" },
+  { max: 200, id: "err", label: "Erreur" },
+  { max: Infinity, id: "gaffe", label: "Gaffe" },
+];
+
+// Perte en centipions (point de vue du joueur qui a joué le coup) → verdict.
+async function anlGradeAt(i) {
+  const before = anlFenAt(i);
+  const entry = anl.line[i];
+  const after = entry.fen;
+  const played = entry.uci;
+  const [b, a] = await Promise.all([sfEvaluate(before, anl.depth), sfEvaluate(after, anl.depth)]);
+  const moverWhite = before.split(" ")[1] === "w";
+  const bw = sfWhiteCp(b);
+  const aw = sfWhiteCp(a);
+  const loss = Math.max(0, moverWhite ? bw - aw : aw - bw);
+  const playedBest = b.best === played;
+  const bestSan = playedBest ? entry.san : sanOf(before, b.best);
+  let level = ANL_LEVELS.find((l) => loss < l.max);
+  if (playedBest) level = { id: "best", label: "Meilleur coup" };
+  return { after, loss, id: level.id, label: level.label, best: bestSan, playedBest, mover: moverWhite ? "w" : "b" };
+}
+
+function anlStoreGrade(i, g) {
+  if (anl.line[i] && anl.line[i].fen === g.after) anl.grades[i] = g;
+}
+
+async function anlGradeLive(i) {
+  try {
+    const g = await anlGradeAt(i);
+    if (anl.line[i] && anl.line[i].fen === g.after) { anl.grades[i] = g; anlRefresh(); }
+  } catch (_) { /* moteur indisponible : coup non corrigé, l'app reste utilisable */ }
+}
+
+async function anlAnalyzeAll() {
+  if (anl.busy) return;
+  if (anl.line.length === 0) { toast("Aucune partie à corriger.", "ko"); return; }
+  anl.busy = true;
+  const prog = $("anl-progress");
+  prog.classList.remove("hidden");
+  prog.textContent = "Démarrage du moteur…";
+  try {
+    const total = anl.line.length;
+    for (let i = 0; i < total; i++) {
+      prog.textContent = `Correction des coups : ${i + 1} / ${total}`;
+      anlStoreGrade(i, await anlGradeAt(i));
+      if (i % 4 === 3) anlRenderPanel();
+    }
+    prog.textContent = `Correction terminée (${total} coups, profondeur ${anl.depth}).`;
+  } catch (err) {
+    prog.textContent = `Correction impossible : ${err.message}`;
+  } finally {
+    anl.busy = false;
+    anlRefresh();
+  }
+}
+
+// ---------- actions ----------
+function anlPlay(from, to) {
+  const c = anlChessAt(anl.ply);
+  let mv;
+  try { mv = c.move({ from, to, promotion: "q" }); } catch (_) { return; }
+  // Jouer depuis une position antérieure remplace la suite de la partie affichée.
+  anl.line = anl.line.slice(0, anl.ply);
+  anl.grades = anl.grades.slice(0, anl.ply);
+  anl.line.push({ san: mv.san, uci: from + to + (mv.promotion || ""), fen: c.fen() });
+  anl.ply = anl.line.length;
+  anl.sel = null;
+  anlRefresh();
+  if (anl.engineOn) anlGradeLive(anl.ply - 1);
+}
+
+function anlGo(p) {
+  anl.ply = Math.max(0, Math.min(anl.line.length, p));
+  anl.sel = null;
+  anlRefresh();
+}
+
+function anlKing(c, color) {
+  for (const row of c.board()) for (const cell of row) {
+    if (cell && cell.type === "k" && cell.color === color) return cell.square;
+  }
+  return null;
+}
+
+function anlSquareClick(sq) {
+  const c = anlChessAt(anl.ply);
+  if (anl.sel && anl.sel !== sq) {
+    const legal = c.moves({ square: anl.sel, verbose: true });
+    if (legal.some((m) => m.to === sq)) { anlPlay(anl.sel, sq); return; }
+  }
+  const p = c.get(sq);
+  anl.sel = p && p.color === c.turn() && anl.sel !== sq ? sq : null;
+  anlRenderBoard();
+}
+
+// ---------- rendu ----------
+function anlRenderBoard() {
+  const board = $("anl-board");
+  board.innerHTML = "";
+  const c = anlChessAt(anl.ply);
+  const rows = c.board();
+  const last = anl.ply > 0 ? anl.line[anl.ply - 1].uci : null;
+  const checkSq = c.isCheck() ? anlKing(c, c.turn()) : null;
+  const legal = anl.sel ? c.moves({ square: anl.sel, verbose: true }) : [];
+
+  for (let vr = 0; vr < 8; vr++) {
+    for (let vc = 0; vc < 8; vc++) {
+      const rr = anl.flipped ? 7 - vr : vr;
+      const cc = anl.flipped ? 7 - vc : vc;
+      const cell = rows[rr] ? rows[rr][cc] : null;
+      const square = fileOf(cc) + rankOf(rr);
+      const div = document.createElement("div");
+      div.className = `square ${(rr + cc) % 2 === 0 ? "light" : "dark"}`;
+      div.dataset.square = square;
+      if (anl.sel === square) div.classList.add("selected");
+      if (last && (last.slice(0, 2) === square || last.slice(2, 4) === square)) div.classList.add("last-move");
+      if (checkSq === square) div.classList.add("check");
+      if (appearance.coords && vc === 0) {
+        const rl = document.createElement("span");
+        rl.className = "coord-r";
+        rl.textContent = rankOf(rr);
+        div.appendChild(rl);
+      }
+      if (appearance.coords && vr === 7) {
+        const fl = document.createElement("span");
+        fl.className = "coord-f";
+        fl.textContent = fileOf(cc);
+        div.appendChild(fl);
+      }
+      const dest = legal.find((m) => m.to === square);
+      if (appearance.legalDots && dest) {
+        const ind = document.createElement("span");
+        ind.className = dest.captured ? "legal-ring" : "dot";
+        div.appendChild(ind);
+      }
+      if (cell) {
+        const pw = document.createElement("span");
+        pw.className = "piece-wrap";
+        pw.innerHTML = PIECE_SVGS[cell.color + cell.type.toUpperCase()];
+        div.appendChild(pw);
+      }
+      div.addEventListener("click", () => anlSquareClick(square));
+      board.appendChild(div);
+    }
+  }
+}
+
+function anlRenderMoves() {
+  const box = $("anl-moves");
+  box.innerHTML = "";
+  if (anl.line.length === 0) {
+    const p = document.createElement("p");
+    p.className = "muted";
+    p.textContent = "Aucun coup. Jouez sur l'échiquier ou importez une partie.";
+    box.appendChild(p);
+    return;
+  }
+  anl.line.forEach((m, i) => {
+    if (i % 2 === 0) {
+      const n = document.createElement("span");
+      n.className = "anl-num";
+      n.textContent = `${Math.floor(i / 2) + 1}.`;
+      box.appendChild(n);
+    }
+    const b = document.createElement("button");
+    b.type = "button";
+    const g = anl.grades[i];
+    b.className = `anl-move${g ? ` g-${g.id}` : ""}${i + 1 === anl.ply ? " current" : ""}`;
+    b.textContent = m.san;
+    b.title = g ? `${g.label}${g.loss ? ` · perte ${(g.loss / 100).toFixed(2)}` : ""}${g.best && !g.playedBest ? ` · meilleur : ${g.best}` : ""}` : "";
+    b.addEventListener("click", () => anlGo(i + 1));
+    box.appendChild(b);
+  });
+}
+
+function anlRenderPanel() {
+  const h = anl.headers || {};
+  const players = h.White || h.Black
+    ? `${h.White || "?"} — ${h.Black || "?"}${h.Result && h.Result !== "*" ? ` · ${h.Result}` : ""}`
+    : "Position libre";
+  $("anl-players").textContent = players;
+  $("anl-counter").textContent = `${anl.ply} / ${anl.line.length}`;
+  $("anl-engine-toggle").textContent = `Moteur : ${anl.engineOn ? "activé" : "désactivé"}`;
+  const statusText = {
+    idle: "Moteur Stockfish : se lance à la première analyse",
+    loading: "Moteur Stockfish : chargement…",
+    ready: "Moteur Stockfish 19 Lite : prêt",
+    error: `Moteur indisponible : ${sfEngine.failed}`,
+  }[sfEngine.status];
+  $("anl-engine-status").textContent = anl.engineOn ? statusText : "Moteur désactivé — évaluation heuristique";
+
+  const mistakes = [];
+  const summary = { w: { imp: 0, err: 0, gaffe: 0 }, b: { imp: 0, err: 0, gaffe: 0 } };
+  anl.grades.forEach((g, i) => {
+    if (!g) return;
+    if (g.id === "imp" || g.id === "err" || g.id === "gaffe") summary[g.mover][g.id]++;
+    if (g.id === "err" || g.id === "gaffe") mistakes.push({ i, g });
+  });
+  $("anl-summary").textContent = anl.grades.some(Boolean)
+    ? `Blancs : ${summary.w.imp} imprécision(s), ${summary.w.err} erreur(s), ${summary.w.gaffe} gaffe(s) · Noirs : ${summary.b.imp} imprécision(s), ${summary.b.err} erreur(s), ${summary.b.gaffe} gaffe(s)`
+    : "Lancez « Corriger toute la partie » pour évaluer chaque coup.";
+
+  const list = $("anl-mistakes");
+  list.innerHTML = "";
+  if (mistakes.length === 0) {
+    const p = document.createElement("p");
+    p.className = "muted";
+    p.textContent = anl.grades.some(Boolean) ? "Aucune erreur ni gaffe détectée. ✓" : "—";
+    list.appendChild(p);
+  }
+  mistakes.forEach(({ i, g }) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = `anl-mistake g-${g.id}`;
+    const moveNo = `${Math.floor(i / 2) + 1}${i % 2 === 0 ? "." : "…"}`;
+    b.textContent = `${moveNo} ${anl.line[i].san} — ${g.label} (−${(g.loss / 100).toFixed(2)})${g.best ? ` · meilleur : ${g.best}` : ""}`;
+    b.addEventListener("click", () => anlGo(i + 1));
+    list.appendChild(b);
+  });
+}
+
+function anlRenderEval(text, sub, best) {
+  $("anl-eval").textContent = text;
+  $("anl-best").textContent = best ? `Meilleur coup : ${best}` : "Meilleur coup : —";
+  $("anl-eval-sub").textContent = sub;
+}
+
+function anlUpdateEval() {
+  const token = ++anlEvalToken;
+  const fen = anlFenAt(anl.ply);
+  const heuristic = () => {
+    const cp = evaluateSolo(anlChessAt(anl.ply));
+    return `${cp > 0 ? "+" : ""}${(cp / 100).toFixed(2)}`;
+  };
+  if (!anl.engineOn) { anlRenderEval(heuristic(), "Évaluation heuristique (moteur désactivé)", null); return; }
+  anlRenderEval("…", "Calcul en cours…", null);
+  sfEvaluate(fen, anl.depth)
+    .then((ev) => {
+      if (token !== anlEvalToken) return;
+      const bestSan = sanOf(fen, ev.best);
+      anlRenderEval(sfEvalText(ev), `Stockfish 19 · profondeur ${anl.depth}`, bestSan);
+      anlRenderPanel();
+    })
+    .catch((err) => {
+      if (token !== anlEvalToken) return;
+      anlRenderEval(heuristic(), `Moteur indisponible (${err.message}) — évaluation heuristique`, null);
+      anlRenderPanel();
+    });
+}
+
+function anlRefresh() {
+  anlRenderBoard();
+  anlRenderMoves();
+  anlRenderPanel();
+  anlUpdateEval();
+}
+
+// ---------- import (PGN / FEN) ----------
+function anlShowImportMsg(msg, ok) {
+  const el = $("anl-import-msg");
+  el.textContent = msg;
+  el.className = ok ? "form-info" : "form-error";
+}
+
+function anlLoadPgn(text) {
+  const c = new Chess();
+  c.loadPgn(text.trim()); // lève une erreur si le PGN est invalide
+  const hist = c.history({ verbose: true });
+  const headers = c.header();
+  for (let i = 0; i < hist.length; i++) c.undo();
+  const start = c.fen();
+  const replay = new Chess(start);
+  const line = [];
+  for (const m of hist) {
+    const mv = replay.move({ from: m.from, to: m.to, promotion: m.promotion });
+    line.push({ san: mv.san, uci: m.from + m.to + (m.promotion || ""), fen: replay.fen() });
+  }
+  return { start, line, headers };
+}
+
+function anlApply(data) {
+  anl.start = data.start;
+  anl.line = data.line;
+  anl.headers = data.headers || {};
+  anl.grades = [];
+  anl.ply = 0;
+  anl.sel = null;
+  anl.flipped = false;
+  anlRefresh();
+}
+
+// ---------- démarrage de la vue ----------
+function anlInit() {
+  $("anl-first").addEventListener("click", () => anlGo(0));
+  $("anl-prev").addEventListener("click", () => anlGo(anl.ply - 1));
+  $("anl-next").addEventListener("click", () => anlGo(anl.ply + 1));
+  $("anl-last").addEventListener("click", () => anlGo(anl.line.length));
+  $("anl-flip").addEventListener("click", () => { anl.flipped = !anl.flipped; anlRenderBoard(); });
+  $("anl-reset-start").addEventListener("click", () => anlGo(0));
+  $("anl-clear").addEventListener("click", () => {
+    anl.start = START_FEN; anl.line = []; anl.grades = []; anl.headers = {}; anl.ply = 0; anl.sel = null;
+    anlShowImportMsg("", true); $("anl-import-msg").classList.add("hidden");
+    anlRefresh();
+  });
+  $("anl-engine-toggle").addEventListener("click", () => { anl.engineOn = !anl.engineOn; anlRefresh(); });
+  $("anl-depth").addEventListener("change", (e) => { anl.depth = Number(e.target.value); anlRefresh(); });
+  $("anl-analyze-all").addEventListener("click", () => anlAnalyzeAll());
+
+  $("anl-import-pgn").addEventListener("click", async () => {
+    const file = $("anl-file").files[0];
+    const text = file ? await file.text() : $("anl-pgn").value;
+    if (!text.trim()) { anlShowImportMsg("Collez un PGN ou choisissez un fichier .pgn.", false); return; }
+    try {
+      const data = anlLoadPgn(text);
+      anlApply(data);
+      $("anl-import-msg").classList.remove("hidden");
+      anlShowImportMsg(data.line.length
+        ? `${data.line.length} coups importés.`
+        : "PGN lu, mais aucun coup trouvé.", data.line.length > 0);
+    } catch (err) {
+      anlShowImportMsg(`PGN invalide : ${err.message}`, false);
+    }
+    $("anl-import-msg").classList.remove("hidden");
+  });
+
+  $("anl-import-fen").addEventListener("click", () => {
+    const fen = $("anl-fen").value.trim();
+    try {
+      new Chess(fen);
+    } catch (err) {
+      anlShowImportMsg("FEN invalide.", false);
+      $("anl-import-msg").classList.remove("hidden");
+      return;
+    }
+    anlApply({ start: fen, line: [], headers: {} });
+    anlShowImportMsg("Position chargée.", true);
+    $("anl-import-msg").classList.remove("hidden");
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if ($("screen-analysis").classList.contains("hidden")) return;
+    if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+    if (e.key === "ArrowLeft") anlGo(anl.ply - 1);
+    if (e.key === "ArrowRight") anlGo(anl.ply + 1);
+  });
+}
+
+anlInit();
 
 // ---------- démarrage ----------
 updatePuzzleStat();

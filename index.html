@@ -7,6 +7,27 @@
   <meta name="description" content="α Chess — jeu d'échecs en ligne avec comptes, parties en temps réel, exercices et analyse." />
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/alphaproductionmg-pixel/Chess@73d14be7e5f71d14b6c32bbc43d1b93e18d202ee/style.css" integrity="sha384-4xBueaARl1/KJI0K+QJTR7pbzZeweBbEeDhQqIBeZeaLSR73Ex305ldDWjGVHXCT" crossorigin="anonymous" />
+  <style>
+    .anl-moves { display: grid; grid-template-columns: auto 1fr 1fr; gap: 4px 6px; max-height: 240px; overflow: auto; align-items: center; }
+    .anl-num { color: var(--muted, #94a3b8); font-size: .85em; text-align: right; }
+    .anl-move { background: none; border: 1px solid transparent; border-radius: 6px; padding: 3px 6px; color: inherit; cursor: pointer; text-align: left; font: inherit; }
+    .anl-move:hover { background: rgba(148,163,184,.12); }
+    .anl-move.current { border-color: var(--amber, #f59e0b); background: rgba(245,158,11,.14); }
+    .anl-move.g-best { color: #34d399; }
+    .anl-move.g-imp { color: #fbbf24; }
+    .anl-move.g-err { color: #fb923c; }
+    .anl-move.g-gaffe { color: #f87171; font-weight: 700; }
+    .anl-eval-val { font-size: 1.7rem; font-weight: 800; line-height: 1.1; }
+    .anl-eval-sub { font-size: .85rem; color: var(--muted, #94a3b8); }
+    .anl-mistake { display: block; width: 100%; text-align: left; background: none; border: 1px solid rgba(148,163,184,.25); border-radius: 8px; padding: 6px 8px; margin-bottom: 6px; color: inherit; cursor: pointer; font: inherit; font-size: .9rem; }
+    .anl-mistake.g-err { border-color: #fb923c; }
+    .anl-mistake.g-gaffe { border-color: #f87171; }
+    .anl-nav { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    .anl-import textarea { width: 100%; box-sizing: border-box; font-family: ui-monospace, monospace; font-size: .85rem; border-radius: 8px; padding: 8px; margin: 8px 0; }
+    .anl-import .join-row input { flex: 1; }
+    .anl-import .panel-actions { align-items: center; flex-wrap: wrap; }
+    .anl-summary { font-size: .85rem; color: var(--muted, #94a3b8); margin: 6px 0 10px; }
+  </style>
 </head>
 <body data-theme="classic" data-contrast="normal">
 
@@ -67,6 +88,7 @@
         <button class="nav-btn active" data-view="home" id="btn-home"><span class="nav-icon">🏠</span> Menu Principal</button>
         <button class="nav-btn" data-view="setup"><span class="nav-icon">⏱️</span> Mode &amp; Cadence</button>
         <button class="nav-btn" data-view="game"><span class="nav-icon">♟️</span> Échiquier</button>
+        <button class="nav-btn" data-view="analysis"><span class="nav-icon">🔍</span> Analyse</button>
         <button class="nav-btn" data-view="academy"><span class="nav-icon">🎓</span> Académie</button>
         <button class="nav-btn" data-view="settings"><span class="nav-icon">⚙️</span> Paramètres</button>
       </nav>
@@ -129,6 +151,11 @@
             <span class="qc-icon" style="background:rgba(245,158,11,0.16);color:var(--amber);">⏱️</span>
             <h3>Mode &amp; Cadence</h3>
             <p>Configurez le mode, votre couleur et la cadence avant de lancer l'échiquier.</p>
+          </button>
+          <button class="quick-card" data-goto="analysis">
+            <span class="qc-icon" style="background:rgba(245,158,11,0.16);color:var(--amber);">🔍</span>
+            <h3>Analyse</h3>
+            <p>Échiquier libre, import de parties (PGN ou FEN) et correction des coups par Stockfish.</p>
           </button>
           <button class="quick-card" data-goto="academy">
             <span class="qc-icon" style="background:rgba(168,85,247,0.16);color:#c084fc;">🎓</span>
@@ -342,6 +369,80 @@
             </div>
             <p id="game-error" class="form-error hidden"></p>
           </aside>
+        </div>
+      </section>
+
+      <!-- ============ ANALYSE (échiquier libre + import + Stockfish) ============ -->
+      <section id="screen-analysis" class="screen hidden">
+        <div class="view-header">
+          <h1>Analyse</h1>
+          <p>Rejouez librement, importez une partie (PGN) ou une position (FEN), et faites corriger chaque coup par Stockfish.</p>
+        </div>
+
+        <div class="game-layout">
+          <div class="board-side">
+            <div class="player-bar"><span class="player-info"><span class="player-name" id="anl-players">Position libre</span></span></div>
+            <div class="board-stage">
+              <div class="board-container">
+                <div id="anl-board" class="board"></div>
+              </div>
+            </div>
+            <div class="anl-nav">
+              <button class="btn tiny" id="anl-first" title="Début">⏮</button>
+              <button class="btn tiny" id="anl-prev" title="Coup précédent (←)">◀</button>
+              <span id="anl-counter" class="muted">0 / 0</span>
+              <button class="btn tiny" id="anl-next" title="Coup suivant (→)">▶</button>
+              <button class="btn tiny" id="anl-last" title="Fin">⏭</button>
+              <button class="btn tiny" id="anl-flip">↻ Inverser</button>
+            </div>
+          </div>
+
+          <aside class="side-panel card">
+            <div class="anl-eval-val" id="anl-eval">0.00</div>
+            <div class="anl-eval-sub" id="anl-eval-sub">—</div>
+            <div id="anl-best" class="best-move-box"><span>Meilleur coup : —</span></div>
+            <p id="anl-engine-status" class="muted" style="font-size:.85rem;margin:8px 0;"></p>
+            <div class="panel-actions" style="margin-bottom:10px;">
+              <button class="btn tiny" id="anl-engine-toggle">Moteur : activé</button>
+              <label class="solo-label" style="margin:0;">Profondeur
+                <select id="anl-depth" aria-label="Profondeur du moteur">
+                  <option value="10">10</option>
+                  <option value="12" selected>12</option>
+                  <option value="14">14</option>
+                  <option value="16">16</option>
+                </select>
+              </label>
+            </div>
+
+            <h3>Coups</h3>
+            <div id="anl-moves" class="anl-moves"></div>
+
+            <div class="panel-actions">
+              <button class="btn primary" id="anl-analyze-all">🔎 Corriger toute la partie</button>
+              <button class="btn" id="anl-reset-start">Début</button>
+              <button class="btn ghost" id="anl-clear">Vider</button>
+            </div>
+            <p id="anl-progress" class="form-info hidden"></p>
+
+            <h3>Erreurs à revoir</h3>
+            <p id="anl-summary" class="anl-summary"></p>
+            <div id="anl-mistakes"></div>
+          </aside>
+        </div>
+
+        <div class="card anl-import" style="margin-top:16px;">
+          <h2>📥 Importer une partie</h2>
+          <p class="muted">Collez un PGN (export Lichess, chess.com…) ou choisissez un fichier .pgn. Vous pouvez aussi coller une position FEN.</p>
+          <textarea id="anl-pgn" rows="6" placeholder="1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 …"></textarea>
+          <div class="panel-actions">
+            <input type="file" id="anl-file" accept=".pgn,text/plain" />
+            <button class="btn primary" id="anl-import-pgn">Importer le PGN</button>
+          </div>
+          <div class="join-row">
+            <input type="text" id="anl-fen" placeholder="FEN (ex. rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1)" spellcheck="false" />
+            <button class="btn" id="anl-import-fen">Charger la FEN</button>
+          </div>
+          <p id="anl-import-msg" class="form-error hidden"></p>
         </div>
       </section>
 

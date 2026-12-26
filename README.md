@@ -98,3 +98,36 @@ Les valeurs réelles vivent dans `config.js` (valeurs publiques par conception).
   le navigateur vérifie lui-même les octets, qui sont ceux testés par `test/e2e.mjs`.
 - Après toute modif de ces 4 fichiers : mettre à jour l'URL et l'`integrity` dans
   `index.html` (calcul : `openssl dgst -sha384 -binary <fichier> | base64 -w0`).
+
+## Application Android (`alpha-chess-1.0.apk`)
+
+Wrapper WebView natif qui charge le site en production (`https://alpha-chess.vercel.app`) :
+exactement les mêmes fonctionnalités que le site (auth Supabase, Realtime, Académie),
+icône α, libellé « α Chess », paquet `com.alphaproduction.chess`, minSdk 24, signée V1/V2/V3.
+
+- Le keystore de signature `keystore/alpha-chess.keystore` (alias `alpha-chess`) est
+  **ignoré par git** mais **indispensable** pour signer toute mise à jour de l'APK :
+  à conserver précieusement, hors dépôt et hors sauvegardes publiques.
+- Chaîne de build : apktool (patch smali + ressources) → zipalign 4 octets → apksigner.
+  Ni l'APK ni le keystore ne sont versionnés (`*.apk`, `*.idsig`, `keystore/` ignorés).
+
+## Analyse (échiquier libre, import, correction Stockfish)
+
+Menu **🔍 Analyse** :
+
+- **Échiquier libre** : jouez les deux camps, navigation ◀ ▶ (ou flèches clavier), inversion.
+  Jouer depuis une position antérieure remplace la suite affichée. Promotion automatique en dame.
+- **Import** : collez un PGN (export Lichess, chess.com…) ou choisissez un fichier `.pgn`,
+  ou chargez une position **FEN**. Seule la première partie d'un fichier multi-parties est lue.
+- **Correction par Stockfish** : chaque coup joué (ou importé) reçoit un verdict
+  (*Meilleur coup / Bon / Imprécision / Erreur / Gaffe*) d'après la perte d'évaluation
+  (seuils 50 / 100 / 200 centipions). « Corriger toute la partie » calcule le bilan
+  et liste les erreurs avec le meilleur coup.
+- **Moteur** : Stockfish 19 *lite single-thread* (WASM, ≈1,8 Mo, sans headers COOP/COEP),
+  chargé depuis le paquet npm `stockfish@19.0.2` épinglé sur jsDelivr. Les deux fichiers
+  sont vérifiés par **SRI sha384** avant exécution. Licence GPLv3 (Stockfish).
+  Si le moteur est indisponible, la vue reste utilisable avec une évaluation heuristique.
+- Aucune donnée de partie n'est envoyée au serveur : l'analyse reste dans le navigateur.
+
+Tests : `node test/e2e.mjs` (198 vérifications avec moteur réel : `STOCKFISH_DIR=<dossier bin/ du paquet stockfish@19.0.2> node test/e2e.mjs` ;
+sans cette variable, le test du repli heuristique s'exécute, 193 vérifications).

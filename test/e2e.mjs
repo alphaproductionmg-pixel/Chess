@@ -783,6 +783,129 @@ check("Avancé : exercice résolu (série forcée noire)",
 check("Avancé : progression 1 / 100", C.$("puzzle-progress").textContent === "1 / 100",
   C.$("puzzle-progress").textContent);
 
+console.log("\n— Analyse : échiquier libre, import PGN/FEN, moteur Stockfish —");
+{
+  const path = await import("node:path");
+  const crypto = await import("node:crypto");
+  const SF_DIR = process.env.STOCKFISH_DIR; // dossier bin/ du paquet npm stockfish@19.0.2
+  const appText = fs.readFileSync(new URL("../app.js", import.meta.url), "utf8");
+  const sriOf = (name) => new RegExp(`${name} = "(sha384-[^"]+)"`).exec(appText)?.[1];
+  if (SF_DIR) {
+    // --- moteur réel (build npm stockfish 19.0.2 lite-single, via shim Worker) ---
+    const require2 = createRequire(import.meta.url);
+    const factory = require2(path.join(SF_DIR, "stockfish-19-lite-single.js"));
+    const realLog = console.log;
+    class FakeWorker {
+      constructor() {
+        this.onmessage = null;
+        // le build Node du moteur écrit ses lignes UCI sur stdout : on les route vers onmessage
+        this.realWrite = process.stdout.write.bind(process.stdout);
+        process.stdout.write = (chunk, ...rest) => {
+          const text = String(chunk);
+          const uci = text.split("\n").filter((l) => /^(info|bestmove|uciok|readyok|id |option)/.test(l));
+          for (const line of uci) setTimeout(() => this.onmessage && this.onmessage({ data: line }), 0);
+          const rest2 = text.split("\n").filter((l) => l && !/^(info|bestmove|uciok|readyok|id |option)/.test(l));
+          if (rest2.length) this.realWrite(rest2.join("\n") + "\n");
+          return true;
+        };
+        this.engine = factory("lite-single");
+        setTimeout(() => {
+          this.up = true;
+          for (const c of this.pending || []) this.engine.processCommand(c);
+          this.pending = [];
+        }, 1500);
+      }
+      postMessage(cmd) {
+        // le moteur WASM doit finir son initialisation avant de recevoir des commandes
+        if (!this.up) { (this.pending ||= []).push(cmd); return; }
+        this.engine.processCommand(cmd);
+      }
+      terminate() { process.stdout.write = this.realWrite; }
+    }
+    const blobs = new Map();
+    C.w.Worker = FakeWorker;
+    C.w.URL.createObjectURL = (blob) => { const id = `blob:fake/${blobs.size}`; blobs.set(id, blob); return id; };
+    C.w.fetch = async (url) => {
+      const file = url.endsWith(".wasm") ? "stockfish-19-lite-single.wasm" : "stockfish-19-lite-single.js";
+      const buf = fs.readFileSync(path.join(SF_DIR, file));
+      const sri = "sha384-" + crypto.createHash("sha384").update(buf).digest("base64");
+      const expected = url.endsWith(".wasm") ? sriOf("SF_WASM_SRI") : sriOf("SF_JS_SRI");
+      if (sri !== expected) throw new Error("SRI mismatch " + file);
+      return { ok: true, arrayBuffer: async () => buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) };
+    };
+  }
+
+  C.click(C.qs('.nav-btn[data-view="analysis"]')); await C.wait(60);
+  check("analyse : écran affiché", !C.$("screen-analysis").classList.contains("hidden"));
+  check("analyse : échiquier 64 cases", C.w.document.querySelectorAll("#anl-board [data-square]").length === 64);
+  check("analyse : position de départ 0 / 0", C.$("anl-counter").textContent === "0 / 0", C.$("anl-counter").textContent);
+
+  // jeu libre : e2-e4 puis e7-e5
+  C.click(C.w.document.querySelector('#anl-board [data-square="e2"]')); await C.wait(20);
+  C.click(C.w.document.querySelector('#anl-board [data-square="e4"]')); await C.wait(40);
+  C.click(C.w.document.querySelector('#anl-board [data-square="e7"]')); await C.wait(20);
+  C.click(C.w.document.querySelector('#anl-board [data-square="e5"]')); await C.wait(40);
+  check("analyse : coups libres joués", C.$("anl-counter").textContent === "2 / 2", C.$("anl-counter").textContent);
+  check("analyse : liste des coups", C.$("anl-moves").querySelectorAll(".anl-move").length === 2);
+  C.click("anl-prev"); await C.wait(30);
+  check("analyse : navigation précédent", C.$("anl-counter").textContent === "1 / 2", C.$("anl-counter").textContent);
+  C.click("anl-first"); await C.wait(30);
+  check("analyse : retour au début", C.$("anl-counter").textContent === "0 / 2");
+  C.click("anl-last"); await C.wait(30);
+
+  // import PGN invalide
+  C.$("anl-pgn").value = "1. e9 xx zz";
+  C.click("anl-import-pgn"); await C.wait(40);
+  check("import : PGN invalide signalé", C.$("anl-import-msg").textContent.startsWith("PGN invalide"), C.$("anl-import-msg").textContent);
+
+  // import PGN valide (Scholar's mate : Noirs ont une gaffe au 3e coup)
+  C.$("anl-pgn").value = '[White "Alice"]\n[Black "Bob"]\n[Result "1-0"]\n\n1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 1-0';
+  C.click("anl-import-pgn"); await C.wait(60);
+  check("import : 7 coups lus", C.$("anl-counter").textContent === "0 / 7", C.$("anl-counter").textContent);
+  check("import : en-têtes affichés", C.$("anl-players").textContent === "Alice — Bob · 1-0", C.$("anl-players").textContent);
+  C.click("anl-last"); await C.wait(40);
+  check("import : fin de partie affichée", C.$("anl-counter").textContent === "7 / 7");
+
+  // import FEN
+  C.$("anl-fen").value = "8/8/8/8/8/8/8/K6k w - - 0 1";
+  C.click("anl-import-fen"); await C.wait(40);
+  check("import : FEN chargée (position libre)", C.$("anl-players").textContent === "Position libre");
+  C.$("anl-fen").value = "pas une fen";
+  C.click("anl-import-fen"); await C.wait(30);
+  check("import : FEN invalide signalée", C.$("anl-import-msg").textContent === "FEN invalide.");
+
+  // importer la partie de test pour la correction
+  C.$("anl-pgn").value = '[White "Alice"]\n[Black "Bob"]\n[Result "1-0"]\n\n1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 1-0';
+  C.click("anl-import-pgn"); await C.wait(60);
+
+  if (SF_DIR) {
+    check("moteur : empreintes SRI locales = constantes de app.js",
+      !!sriOf("SF_JS_SRI") && !!sriOf("SF_WASM_SRI"));
+
+    C.click("anl-analyze-all");
+    const t0 = Date.now();
+    while (Date.now() - t0 < 150000 && !/terminée|impossible/.test(C.$("anl-progress").textContent)) await C.wait(500);
+    check("moteur : correction terminée", /terminée/.test(C.$("anl-progress").textContent), C.$("anl-progress").textContent);
+    check("moteur : gaffe détectée (3… Nf6)", /3… Nf6 — Gaffe/.test(C.$("anl-mistakes").textContent), C.$("anl-mistakes").textContent.slice(0, 200));
+    check("moteur : meilleur coup proposé", /meilleur : \S+/.test(C.$("anl-mistakes").textContent));
+    check("moteur : verdict visible dans la liste", C.$("anl-moves").querySelectorAll(".g-gaffe").length >= 1);
+    C.click("anl-first"); await C.wait(30);
+    const t1 = Date.now();
+    while (Date.now() - t1 < 60000 && !/Stockfish 19/.test(C.$("anl-eval-sub").textContent)) await C.wait(300);
+    check("moteur : évaluation Stockfish affichée", /Stockfish 19/.test(C.$("anl-eval-sub").textContent), C.$("anl-eval-sub").textContent);
+    check("moteur : évaluation chiffrée", /^[+-](\d+\.\d{2}|M\d+)$/.test(C.$("anl-eval").textContent), C.$("anl-eval").textContent);
+    check("moteur : meilleur coup Stockfish", !/—/.test(C.$("anl-best").textContent), C.$("anl-best").textContent);
+  } else {
+    // --- sans moteur : la vue reste utilisable, évaluation heuristique ---
+    C.w.Worker = undefined;
+    C.click("anl-first"); await C.wait(120);
+    check("sans moteur : évaluation heuristique", /heuristique/.test(C.$("anl-eval-sub").textContent), C.$("anl-eval-sub").textContent);
+    C.click("anl-analyze-all"); await C.wait(120);
+    check("sans moteur : correction signalée indisponible", /impossible/.test(C.$("anl-progress").textContent), C.$("anl-progress").textContent);
+    check("sans moteur : navigation toujours possible", (C.click("anl-last"), C.$("anl-counter").textContent === "7 / 7"));
+  }
+}
+
 console.log("\n— Retour accueil & remise à l'état initial —");
 C.click(C.qs('.nav-btn[data-view="home"]')); await C.wait(110);
 check("retour accueil final", !C.$("screen-home").classList.contains("hidden"));
