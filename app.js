@@ -3081,7 +3081,73 @@ function anlApply(data) {
 }
 
 // ---------- démarrage de la vue ----------
+// Avatar de l'entraîneur : choix local (localStorage), repli sur le portrait original.
+const ANL_COACH_KEY = "alpha-chess-coach-avatar";
+const ANL_COACH_SRC = {
+  original: "chess_coach_transparent.svg",
+  andry: "avatars/coachs-drive/Andry.svg",
+  miora: "avatars/coachs-drive/Miora.svg",
+  rakoto: "avatars/coachs-drive/Rakoto.svg",
+  hanta: "avatars/coachs-drive/Hanta.svg",
+  tovo: "avatars/coachs-drive/Tovo.svg",
+};
+const ANL_COACH_NAME = { original: "", andry: "Andry", miora: "Miora", rakoto: "Rakoto", hanta: "Hanta", tovo: "Tovo" };
+
+function anlReadCoach() {
+  try {
+    const v = localStorage.getItem(ANL_COACH_KEY);
+    return Object.prototype.hasOwnProperty.call(ANL_COACH_SRC, v) ? v : "original";
+  } catch (_) { return "original"; }
+}
+
+function anlSetCoach(id) {
+  const img = $("anl-coach-img");
+  if (!img) return;
+  img.src = ANL_COACH_SRC[id];
+  const name = ANL_COACH_NAME[id];
+  img.alt = name ? `Portrait de l’entraîneur ${name}` : "Portrait de l’entraîneur";
+  document.querySelectorAll(".anl-coach-opt").forEach((b) => {
+    b.setAttribute("aria-pressed", String(b.dataset.coach === id));
+  });
+}
+
+function anlInitCoachAvatar() {
+  const btn = $("anl-coach-avatar-btn"), picker = $("anl-coach-picker"), img = $("anl-coach-img");
+  if (!btn || !picker || !img) return;
+  const close = (focusBtn) => {
+    picker.hidden = true;
+    btn.setAttribute("aria-expanded", "false");
+    if (focusBtn) btn.focus();
+  };
+  const open = () => {
+    picker.hidden = false;
+    btn.setAttribute("aria-expanded", "true");
+    picker.querySelector('[aria-pressed="true"]')?.focus();
+  };
+  anlSetCoach(anlReadCoach());
+  // Si un SVG ne charge pas, revenir au portrait original (jamais d'image cassée).
+  img.addEventListener("error", () => {
+    if (img.getAttribute("src") !== ANL_COACH_SRC.original) img.src = ANL_COACH_SRC.original;
+  });
+  btn.addEventListener("click", () => (picker.hidden ? open() : close(false)));
+  picker.querySelectorAll(".anl-coach-opt").forEach((opt) => {
+    opt.addEventListener("click", () => {
+      const id = opt.dataset.coach;
+      anlSetCoach(id);
+      try { localStorage.setItem(ANL_COACH_KEY, id); } catch (_) {}
+      close(true);
+    });
+  });
+  document.addEventListener("click", (e) => {
+    if (!picker.hidden && !e.target.closest(".anl-coach-avatar-wrap")) close(false);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !picker.hidden) close(true);
+  });
+}
+
 function anlInit() {
+  anlInitCoachAvatar();
   $("anl-first").addEventListener("click", () => anlGo(0));
   $("anl-prev").addEventListener("click", () => anlGo(anl.ply - 1));
   $("anl-next").addEventListener("click", () => anlGo(anl.ply + 1));
