@@ -3284,8 +3284,9 @@ function anlRenderExtras() {
   fav.title = fav.getAttribute("aria-label");
   const snd = $("anl-sound");
   const sOn = anlSoundOn();
-  snd.textContent = sOn ? "🔊" : "🔇";
+  // Icône SVG inline conservée : seul l'état visuel change (pas de texte ni d'émoji).
   snd.classList.toggle("is-on", sOn);
+  snd.classList.toggle("is-off", !sOn);
   snd.setAttribute("aria-pressed", String(sOn));
   snd.setAttribute("aria-label", sOn ? "Son activé" : "Son coupé");
   snd.title = sOn ? "Son activé : toucher pour couper" : "Son coupé : toucher pour activer";
