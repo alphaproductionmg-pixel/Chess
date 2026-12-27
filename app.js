@@ -2790,7 +2790,7 @@ function anlDrawArrow() {
   if (!board) return;
   board.querySelectorAll(".anl-arrow").forEach((n) => n.remove());
   const cur = anl.cur;
-  if (!anl.engineOn || !cur || !cur.best || cur.fen !== anlFenAt(anl.ply)) return;
+  if (!anl.engineOn || !anlArrowOn() || !cur || !cur.best || cur.fen !== anlFenAt(anl.ply)) return;
   const NS = "http://www.w3.org/2000/svg";
   // Centre d'une case dans le repère 0–8, en tenant compte de l'orientation.
   const pt = (sq) => {
@@ -2911,6 +2911,7 @@ function anlRenderEval(ev, sub, bestSan) {
   $("anl-eval-sub").textContent = sub;
   $("anl-best").textContent = bestSan ? `Meilleur coup : ${bestSan}` : "Meilleur coup : —";
   $("anl-bar-fill").style.height = `${anlWhitePct(ev).toFixed(1)}%`;
+  $("anl-bar-fill").style.setProperty("--pct", `${anlWhitePct(ev).toFixed(1)}%`);
   $("anl-bar-tag").textContent = text;
 }
 
@@ -2935,6 +2936,8 @@ function anlRenderSuggest(list, fen, emptyText) {
     ol.appendChild(li);
     return;
   }
+  const more = $("anl-sugg-more");
+  if (more) { more.hidden = list.length <= 2; if (list.length <= 2) { more.setAttribute("aria-expanded", "false"); more.textContent = "Plus de variantes"; ol.classList.remove("is-expanded"); } }
   list.slice(0, 3).forEach((c, i) => {
     const li = document.createElement("li");
     const san = (c.best && sanOf(fen, c.best)) || "—";
@@ -3465,7 +3468,30 @@ function anlToggleSearch() {
   anlRenderMoves();
 }
 
+// Préférences d'Assistance (locales). Défaut : flèche et variantes affichées.
+const ANL_ARROW_KEY = "alpha-chess-anl-arrow";
+const ANL_VARIANTS_KEY = "alpha-chess-anl-variants";
+function anlPrefOn(key) {
+  try { return localStorage.getItem(key) !== "0"; } catch (_) { return true; }
+}
+function anlSetPref(key, on) {
+  try { localStorage.setItem(key, on ? "1" : "0"); } catch (_) { /* ignoré */ }
+}
+function anlArrowOn() { return anlPrefOn(ANL_ARROW_KEY); }
+
 function anlRenderExtras() {
+  const screen = $("screen-analysis");
+  screen.classList.toggle("anl-no-eval", !appearance.evalBar);
+  screen.classList.toggle("anl-no-variants", !anlPrefOn(ANL_VARIANTS_KEY));
+  const central = $("anl-central");
+  central.setAttribute("aria-pressed", String(anl.engineOn));
+  central.setAttribute("aria-label", anl.engineOn ? "Moteur activé : toucher pour le couper" : "Moteur coupé : toucher pour l’activer");
+  central.classList.toggle("is-off", !anl.engineOn);
+  const sync = (id, val) => { const el = $(id); if (el) el.checked = val; };
+  sync("anl-opt-sound", anlSoundOn());
+  sync("anl-opt-eval", appearance.evalBar);
+  sync("anl-opt-arrows", anlArrowOn());
+  sync("anl-opt-variants", anlPrefOn(ANL_VARIANTS_KEY));
   const fav = $("anl-favorite");
   const on = anl.line.length > 0 && anlIsFavorite();
   fav.textContent = on ? "♥" : "♡";
@@ -3604,9 +3630,36 @@ function anlInitExtras() {
   });
 }
 
+function anlInitAssist() {
+  const drawer = $("anl-options");
+  const setOpen = (open) => {
+    drawer.hidden = !open;
+    $("anl-options-toggle").setAttribute("aria-expanded", String(open));
+  };
+  $("anl-options-toggle").addEventListener("click", () => setOpen(drawer.hidden));
+  $("anl-options-close").addEventListener("click", () => setOpen(false));
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !drawer.hidden) setOpen(false); });
+  $("anl-coups-toggle").addEventListener("click", () => $("anl-moves").scrollIntoView({ block: "start", behavior: "smooth" }));
+  $("anl-central").addEventListener("click", () => { anl.engineOn = !anl.engineOn; anlRefresh(); });
+  $("anl-opt-sound").addEventListener("change", (e) => { anlSetPref(ANL_SOUND_KEY, e.target.checked); anlRenderExtras(); });
+  $("anl-opt-eval").addEventListener("change", (e) => {
+    appearance.evalBar = e.target.checked; saveAppearance(); applyAppearance(); anlRenderExtras();
+  });
+  $("anl-opt-arrows").addEventListener("change", (e) => { anlSetPref(ANL_ARROW_KEY, e.target.checked); anlRefresh(); });
+  $("anl-opt-variants").addEventListener("change", (e) => { anlSetPref(ANL_VARIANTS_KEY, e.target.checked); anlRenderExtras(); });
+  const more = $("anl-sugg-more");
+  more.addEventListener("click", () => {
+    const open = more.getAttribute("aria-expanded") !== "true";
+    more.setAttribute("aria-expanded", String(open));
+    more.textContent = open ? "Moins de variantes" : "Plus de variantes";
+    $("anl-suggest").classList.toggle("is-expanded", open);
+  });
+}
+
 function anlInit() {
   anlInitCoachAvatar();
   anlInitExtras();
+  anlInitAssist();
   $("anl-first").addEventListener("click", () => anlGo(0));
   $("anl-prev").addEventListener("click", () => anlGo(anl.ply - 1));
   $("anl-next").addEventListener("click", () => anlGo(anl.ply + 1));

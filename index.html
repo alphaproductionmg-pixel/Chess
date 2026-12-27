@@ -118,6 +118,34 @@
     #anl-board .anl-arrow { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 6; overflow: visible; }
     #anl-board .anl-arrow-shaft { stroke: #FFC14F; stroke-width: 0.16; stroke-linecap: round; stroke-opacity: 0.85; }
     #anl-board .anl-arrow-head { fill: #FFC14F; fill-opacity: 0.9; }
+    /* Analyse : barre inférieure, tiroir Assistance, variantes repliables, barre d'évaluation compacte */
+    .anl-pos { text-align: center; margin: 6px 0 0; font-size: .9rem; }
+    .anl-bottombar { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin-top: 10px; padding: 6px; background: #000000; border: 1px solid #424242; border-radius: 14px; }
+    .anl-bb { flex: 1 1 0; min-width: 0; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: none; border: 0; color: #F7FBFF; font: inherit; cursor: pointer; border-radius: 10px; padding: 2px; }
+    .anl-bb small { font-size: .68rem; line-height: 1; white-space: nowrap; }
+    .anl-bb-ico { font-size: 1.15rem; line-height: 1; }
+    .anl-bb:focus-visible { outline: 2px solid #FFC14F; outline-offset: 2px; }
+    .anl-bb-central { flex: 0 0 56px; width: 56px; height: 56px; min-height: 0; margin: -22px 4px 0; border-radius: 50%; background: #FFC14F; color: #000000; }
+    .anl-bb-central.is-off { background: #424242; color: #F7FBFF; }
+    .anl-drawer { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 60; width: min(92vw, 360px); box-sizing: border-box; padding: 12px; background: #591D1D; color: #F7FBFF; border: 1px solid #424242; border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+    .anl-drawer[hidden] { display: none; }
+    .anl-drawer-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+    .anl-opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; font-size: .92rem; border-bottom: 1px solid rgba(148,163,184,.2); }
+    .anl-opt input { width: 20px; height: 20px; accent-color: #FFC14F; }
+    .anl-drawer-nav { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .anl-no-eval .anl-bar { display: none; }
+    .anl-no-variants .anl-sugg { display: none; }
+    .anl-suggest li:nth-child(n+3) { display: none; }
+    .anl-suggest.is-expanded li:nth-child(n+3) { display: list-item; }
+    #anl-sugg-more { margin: 4px 0 8px; }
+    @media (max-width: 600px) {
+      .anl-bottombar { position: sticky; bottom: 0; z-index: 20; }
+      .anl-row { flex-direction: column; }
+      .anl-bar { width: 100%; flex: 0 0 16px; height: 16px; }
+      .anl-bar-fill { top: 0; height: 100% !important; width: var(--pct, 50%); transition: width .3s ease; }
+      .anl-bar-tag { left: auto; right: 6px; bottom: 0; top: 0; line-height: 16px; text-align: right; }
+    }
+    @media (min-width: 601px) { .anl-bar-fill { height: var(--pct, 50%); } }
   </style>
 </head>
 <body class="alpha-chess-ui" data-theme="classic" data-contrast="normal" data-relief="3d">
@@ -485,15 +513,27 @@
               </div>
             </div>
             <p id="anl-opening" class="anl-opening"></p>
-            <div class="anl-nav">
-              <button class="btn tiny" id="anl-first" title="Début">⏮</button>
-              <button class="btn tiny" id="anl-prev" title="Coup précédent (←)">◀</button>
-              <span id="anl-counter" class="muted">0 / 0</span>
-              <button class="btn tiny" id="anl-next" title="Coup suivant (→)">▶</button>
-              <button class="btn tiny" id="anl-last" title="Fin">⏭</button>
-              <button class="btn tiny" id="anl-play" aria-label="Lire les coups" title="Lecture automatique">▶ Lire</button>
-              <button class="btn tiny" id="anl-flip">↻ Inverser</button>
-            </div>
+            <p class="anl-pos"><span id="anl-counter" class="muted">0 / 0</span></p>
+            <nav class="anl-bottombar" aria-label="Navigation d’analyse">
+              <button type="button" class="anl-bb" id="anl-options-toggle" aria-expanded="false" aria-controls="anl-options"><span class="anl-bb-ico" aria-hidden="true">⚙</span><small>Options</small></button>
+              <button type="button" class="anl-bb" id="anl-coups-toggle"><span class="anl-bb-ico" aria-hidden="true">☰</span><small>Coups</small></button>
+              <button type="button" class="anl-bb anl-bb-central" id="anl-central" aria-pressed="true"><span class="anl-bb-ico" aria-hidden="true">★</span><small>Moteur</small></button>
+              <button type="button" class="anl-bb" id="anl-prev" title="Coup précédent (←)"><span class="anl-bb-ico" aria-hidden="true">‹</span><small>Précédent</small></button>
+              <button type="button" class="anl-bb" id="anl-next" title="Coup suivant (→)"><span class="anl-bb-ico" aria-hidden="true">›</span><small>Suivant</small></button>
+            </nav>
+            <section id="anl-options" class="anl-drawer" aria-label="Assistance d’analyse" hidden>
+              <div class="anl-drawer-head"><strong>Assistance</strong><button type="button" class="anl-tool" id="anl-options-close" aria-label="Fermer">×</button></div>
+              <label class="anl-opt"><span>Sons</span><input type="checkbox" id="anl-opt-sound" /></label>
+              <label class="anl-opt"><span>Barre d’évaluation</span><input type="checkbox" id="anl-opt-eval" /></label>
+              <label class="anl-opt"><span>Flèche du meilleur coup</span><input type="checkbox" id="anl-opt-arrows" /></label>
+              <label class="anl-opt"><span>Variantes du moteur (2 lignes)</span><input type="checkbox" id="anl-opt-variants" /></label>
+              <div class="anl-drawer-nav">
+                <button class="btn tiny" id="anl-first" title="Début">⏮ Début</button>
+                <button class="btn tiny" id="anl-last" title="Fin">⏭ Fin</button>
+                <button class="btn tiny" id="anl-play" aria-label="Lire les coups" title="Lecture automatique">▶ Lire</button>
+                <button class="btn tiny" id="anl-flip">↻ Inverser</button>
+              </div>
+            </section>
             <div class="anl-chart-wrap">
               <div class="anl-chart-head"><h3>Graphique d’évaluation</h3><span id="anl-chart-count" class="muted"></span></div>
               <div class="anl-chart" id="anl-chart">
@@ -564,6 +604,7 @@
             <section class="anl-sugg" aria-label="Coups suggérés par Stockfish">
               <h3>Coups suggérés par Stockfish</h3>
               <ol id="anl-suggest" class="anl-suggest"><li class="anl-sugg-empty">Lance une analyse pour afficher les variantes du moteur.</li></ol>
+              <button type="button" class="btn tiny" id="anl-sugg-more" aria-expanded="false" hidden>Plus de variantes</button>
             </section>
             <p id="anl-engine-status" class="muted" style="font-size:.85rem;margin:8px 0;"></p>
             <p class="muted anl-license">Moteur : Stockfish 19 Lite, licence <strong>GPL-3.0</strong>. <a href="LICENSE-STOCKFISH.txt" target="_blank" rel="noopener">Texte de la licence</a> · <a href="NOTICE.md" target="_blank" rel="noopener">Mentions tierces</a>. Le commentaire de l’entraîneur est calculé par l’application à partir des évaluations Stockfish : ce n’est pas un texte natif de Stockfish.</p>
