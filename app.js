@@ -2990,6 +2990,29 @@ function anlUpdateEval() {
 }
 
 
+// Vue Analyse / Bilan : le Bilan est un écran simplifié (résultat, coups, courbe).
+let anlTab = "analyse";
+function anlSetTab(t) {
+  anlTab = t;
+  $("screen-analysis").classList.toggle("anl-tab-bilan", t === "bilan");
+  for (const [id, key] of [["anl-tab-analyse", "analyse"], ["anl-tab-bilan", "bilan"]]) {
+    const on = key === t;
+    $(id).classList.toggle("is-on", on);
+    $(id).setAttribute("aria-selected", String(on));
+  }
+  if (t === "bilan") anlRenderBilan();
+}
+function anlRenderBilan() {
+  const h = anl.headers || {};
+  const res = h.Result && h.Result !== "*" ? h.Result : "—";
+  $("anl-bilan-players").textContent = h.White || h.Black ? `${h.White || "?"} — ${h.Black || "?"}` : "Position libre";
+  $("anl-bilan-result").textContent = res;
+  $("anl-bilan-moves").textContent = String(Math.ceil(anl.line.length / 2));
+  $("anl-bilan-graded").textContent = `${anlGradedCount()} / ${anl.line.length}`;
+  $("anl-bilan-empty").hidden = anl.line.length > 0;
+  $("anl-bilan-run").disabled = anl.line.length === 0;
+}
+
 function anlRefresh() {
   // Son discret à chaque changement de coup (pas à chaque recalcul d'évaluation).
   if (anlLastTickPly !== -1 && anl.ply !== anlLastTickPly) anlTick();
@@ -3003,6 +3026,7 @@ function anlRefresh() {
   anlRenderCoach();
   anlUpdateEval();
   if (typeof anlRenderExtras === "function") anlRenderExtras();
+  if (anlTab === "bilan") anlRenderBilan();
 }
 
 // ---------- graphe d'évaluation : uniquement des scores Stockfish calculés ----------
@@ -3647,6 +3671,9 @@ function anlInitAssist() {
   });
   $("anl-opt-arrows").addEventListener("change", (e) => { anlSetPref(ANL_ARROW_KEY, e.target.checked); anlRefresh(); });
   $("anl-opt-variants").addEventListener("change", (e) => { anlSetPref(ANL_VARIANTS_KEY, e.target.checked); anlRenderExtras(); });
+  $("anl-tab-analyse").addEventListener("click", () => anlSetTab("analyse"));
+  $("anl-tab-bilan").addEventListener("click", () => anlSetTab("bilan"));
+  $("anl-bilan-run").addEventListener("click", () => anlAnalyzeAll());
   const more = $("anl-sugg-more");
   more.addEventListener("click", () => {
     const open = more.getAttribute("aria-expanded") !== "true";

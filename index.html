@@ -146,6 +146,24 @@
       .anl-bar-tag { left: auto; right: 6px; bottom: 0; top: 0; line-height: 16px; text-align: right; }
     }
     @media (min-width: 601px) { .anl-bar-fill { height: var(--pct, 50%); } }
+    .anl-tabs { display: flex; gap: 6px; margin: 0 0 12px; padding: 4px; background: #000000; border: 1px solid #424242; border-radius: 12px; }
+    .anl-tab { flex: 1; min-height: 44px; background: none; border: 0; border-radius: 9px; color: #F7FBFF; font: inherit; font-weight: 600; cursor: pointer; }
+    .anl-tab.is-on { background: #FFC14F; color: #000000; }
+    .anl-tab:focus-visible { outline: 2px solid #FFC14F; outline-offset: 2px; }
+    #anl-bilan { display: none; }
+    .anl-bilan { margin-bottom: 16px; }
+    .anl-bilan h2 { margin: 0 0 6px; }
+    .anl-bilan-line { margin: 0 0 10px; font-weight: 600; }
+    .anl-bilan-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 12px; }
+    .anl-bilan-stats div { background: #000000; border: 1px solid #424242; border-radius: 10px; padding: 8px; }
+    .anl-bilan-stats dt { font-size: .75rem; color: #FFFFFF; opacity: .8; }
+    .anl-bilan-stats dd { margin: 2px 0 0; font-size: 1.05rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .anl-bilan .anl-chart-wrap { margin-top: 0; }
+    .anl-bilan .anl-chart { height: 120px; }
+    .anl-bilan-empty { margin: 8px 0 0; }
+    .anl-tab-bilan .game-layout, .anl-tab-bilan #anl-detail, .anl-tab-bilan .anl-import { display: none; }
+    .anl-tab-bilan #anl-bilan { display: block; }
+    @media (max-width: 480px) { .anl-bilan-stats { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body class="alpha-chess-ui" data-theme="classic" data-contrast="normal" data-relief="3d">
@@ -498,6 +516,11 @@
           <p>Rejouez librement, importez une partie (PGN) ou une position (FEN), et faites corriger chaque coup par Stockfish.</p>
         </div>
 
+        <div class="anl-tabs" role="tablist" aria-label="Vue de l’analyse">
+          <button type="button" class="anl-tab is-on" id="anl-tab-analyse" role="tab" aria-selected="true" aria-controls="screen-analysis">Analyse</button>
+          <button type="button" class="anl-tab" id="anl-tab-bilan" role="tab" aria-selected="false" aria-controls="anl-bilan">Bilan</button>
+        </div>
+
         <div class="game-layout">
           <div class="board-side">
             <div class="player-bar"><span class="player-info"><span class="player-name" id="anl-players">Position libre</span></span></div>
@@ -534,17 +557,6 @@
                 <button class="btn tiny" id="anl-flip">↻ Inverser</button>
               </div>
             </section>
-            <div class="anl-chart-wrap">
-              <div class="anl-chart-head"><h3>Graphique d’évaluation</h3><span id="anl-chart-count" class="muted"></span></div>
-              <div class="anl-chart" id="anl-chart">
-                <svg id="anl-chart-svg" viewBox="0 0 300 80" preserveAspectRatio="none" role="img" aria-label="Graphique d’évaluation Stockfish. Cliquer pour aller à une position.">
-                  <line x1="0" y1="40" x2="300" y2="40" class="anl-chart-zero"></line>
-                  <path id="anl-chart-path" d=""></path>
-                  <line id="anl-chart-cur" x1="0" y1="0" x2="0" y2="80" class="anl-chart-cur"></line>
-                </svg>
-                <span id="anl-chart-empty" class="anl-chart-empty">Le graphique apparaît après le calcul des évaluations réelles (« Corriger toute la partie » ou une analyse de position).</span>
-              </div>
-            </div>
           </div>
 
           <aside class="side-panel card">
@@ -639,6 +651,31 @@
             <div id="anl-mistakes"></div>
           </aside>
         </div>
+
+        <section id="anl-bilan" class="card anl-bilan" aria-label="Bilan de la partie">
+          <h2>Bilan de la partie</h2>
+          <p id="anl-bilan-players" class="anl-bilan-line"></p>
+          <dl class="anl-bilan-stats">
+            <div><dt>Résultat</dt><dd id="anl-bilan-result">—</dd></div>
+            <div><dt>Coups</dt><dd id="anl-bilan-moves">0</dd></div>
+            <div><dt>Positions évaluées</dt><dd id="anl-bilan-graded">0 / 0</dd></div>
+          </dl>
+          <div class="anl-chart-wrap">
+            <div class="anl-chart-head"><h3>Graphique d’évaluation</h3><span id="anl-chart-count" class="muted"></span></div>
+            <div class="anl-chart" id="anl-chart">
+              <svg id="anl-chart-svg" viewBox="0 0 300 80" preserveAspectRatio="none" role="img" aria-label="Graphique d’évaluation Stockfish. Cliquer pour aller à une position.">
+                <line x1="0" y1="40" x2="300" y2="40" class="anl-chart-zero"></line>
+                <path id="anl-chart-path" d=""></path>
+                <line id="anl-chart-cur" x1="0" y1="0" x2="0" y2="80" class="anl-chart-cur"></line>
+              </svg>
+              <span id="anl-chart-empty" class="anl-chart-empty">Le graphique apparaît après le calcul des évaluations réelles (« Corriger toute la partie » ou une analyse de position).</span>
+            </div>
+          </div>
+          <div class="panel-actions">
+            <button type="button" class="btn primary tiny" id="anl-bilan-run">Calculer le bilan (Stockfish)</button>
+          </div>
+          <p id="anl-bilan-empty" class="muted anl-bilan-empty">Importez ou jouez une partie pour afficher le bilan.</p>
+        </section>
 
         <div class="card anl-detail" id="anl-detail"></div>
 

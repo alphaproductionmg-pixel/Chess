@@ -868,6 +868,27 @@ console.log("\n— Analyse : échiquier libre, import PGN/FEN, moteur Stockfish 
   check("import : en-têtes affichés", C.$("anl-players").textContent === "Alice — Bob · 1-0", C.$("anl-players").textContent);
   C.click("anl-last"); await C.wait(40);
   check("import : fin de partie affichée", C.$("anl-counter").textContent === "7 / 7");
+  // Bilan : vue séparée (échiquier masqué), résultat et nombre de coups issus du PGN
+  const hidden = (sel) => C.w.getComputedStyle(C.w.document.querySelector(sel)).display === "none";
+  C.click("anl-tab-bilan"); await C.wait(40);
+  check("bilan : résultat issu du PGN", C.$("anl-bilan-result").textContent === "1-0", C.$("anl-bilan-result").textContent);
+  check("bilan : 4 coups (7 demi-coups)", C.$("anl-bilan-moves").textContent === "4", C.$("anl-bilan-moves").textContent);
+  check("bilan : échiquier masqué", hidden("#screen-analysis .game-layout"));
+  check("bilan : courbe présente", !!C.$("anl-chart-svg"));
+  C.click("anl-tab-analyse"); await C.wait(40);
+  check("retour analyse : échiquier visible", !hidden("#screen-analysis .game-layout"));
+  // Assistance : tiroir ouvrable, préférences persistées, moteur central
+  C.click("anl-options-toggle"); await C.wait(20);
+  check("assistance : tiroir ouvert", !C.$("anl-options").hidden);
+  C.$("anl-opt-arrows").checked = false; C.$("anl-opt-arrows").dispatchEvent(new C.w.Event("change")); await C.wait(20);
+  check("assistance : flèche désactivée et mémorisée", C.w.localStorage.getItem("alpha-chess-anl-arrow") === "0");
+  C.click("anl-options-close"); await C.wait(20);
+  check("assistance : tiroir fermé", C.$("anl-options").hidden);
+  const engBefore = C.$("anl-central").getAttribute("aria-pressed");
+  C.click("anl-central"); await C.wait(20);
+  check("barre basse : bouton central bascule le moteur", C.$("anl-central").getAttribute("aria-pressed") !== engBefore);
+  C.click("anl-central"); await C.wait(20);
+  C.w.localStorage.removeItem("alpha-chess-anl-arrow");
 
   // import FEN
   C.$("anl-fen").value = "8/8/8/8/8/8/8/K6k w - - 0 1";
