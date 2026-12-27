@@ -885,6 +885,31 @@ function applyModeChrome() {
   $("btn-undo").disabled = !solo.undoStack.length || solo.thinking;
 }
 
+// Analyse de la partie en cours (solo ou en ligne) : rejoue les coups de chess.history().
+function analyseCurrentGame() {
+  closeModals();
+  const hist = chess.history({ verbose: true });
+  if (!hist.length) { toast("Aucun coup à analyser.", "err"); return; }
+  const replay = new Chess(START_FEN);
+  const line = [];
+  for (const m of hist) {
+    const mv = replay.move({ from: m.from, to: m.to, promotion: m.promotion });
+    line.push({ san: mv.san, uci: m.from + m.to + (m.promotion || ""), fen: replay.fen() });
+  }
+  let White = "", Black = "";
+  if (mode === "solo") {
+    White = solo.humanColor === "w" ? "Vous" : "IA";
+    Black = solo.humanColor === "b" ? "Vous" : "IA";
+  } else {
+    White = game?.white?.username || "";
+    Black = game?.black?.username || "";
+  }
+  const res = game?.result;
+  const Result = res === "white" ? "1-0" : res === "black" ? "0-1" : res === "draw" ? "1/2-1/2" : "*";
+  anlApply({ start: START_FEN, line, headers: { White, Black, Result } });
+  show("analysis");
+}
+
 function closeModals() {
   $("promotion-modal").classList.remove("open");
   $("gameover-modal").classList.remove("open");
@@ -1139,6 +1164,7 @@ function openGameOverModal(end) {
     $("gameover-title").textContent = isDraw ? "Match nul" : "Échec et mat !";
   }
   $("gameover-reason").textContent = endMessage(end);
+  $("modal-analyse-row").hidden = chess.history().length === 0;
   $("gameover-modal").classList.add("open");
 }
 
@@ -1172,6 +1198,7 @@ function undoMove() {
 $("btn-undo").addEventListener("click", undoMove);
 // Modale de fin : « Quitter » (l'annulation reste dans le panneau, partie active seulement)
 $("btn-modal-undo").addEventListener("click", quitFromModal);
+$("btn-modal-analyse").addEventListener("click", analyseCurrentGame);
 $("btn-modal-new").addEventListener("click", restartMode);
 $("btn-solo-new").addEventListener("click", restartMode);
 

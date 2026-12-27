@@ -146,6 +146,27 @@
       .anl-bar-tag { left: auto; right: 6px; bottom: 0; top: 0; line-height: 16px; text-align: right; }
     }
     @media (min-width: 601px) { .anl-bar-fill { height: var(--pct, 50%); } }
+    #modal-analyse-row[hidden] { display: none; }
+    /* Ordre mobile (≤ 600 px) : joueurs → barre → variantes → échiquier → ouverture → coups → barre basse. */
+    @media (max-width: 600px) {
+      #screen-analysis .view-header p { display: none; }
+      #screen-analysis .game-layout { display: flex; flex-direction: column; }
+      #screen-analysis .game-layout > .board-side,
+      #screen-analysis .game-layout > .side-panel,
+      #screen-analysis .anl-stage,
+      #screen-analysis .anl-row { display: contents; }
+      #screen-analysis .side-panel > * { order: 20; }
+      #screen-analysis .player-bar { order: 1; }
+      #screen-analysis .anl-bar { order: 2; }
+      #screen-analysis .anl-sugg { order: 3; }
+      #screen-analysis .anl-row > .board-container { order: 4; }
+      #screen-analysis #anl-opening { order: 5; }
+      #screen-analysis .anl-pos { order: 6; }
+      #screen-analysis .anl-moves-title { order: 7; }
+      #screen-analysis #anl-moves { order: 8; }
+      #screen-analysis .anl-bottombar { order: 9; position: sticky; bottom: 0; z-index: 20; }
+      #screen-analysis .anl-opening { margin: 6px 0 0; }
+    }
     /* Barre basse alignée sur l'échiquier : même colonne, décalée de la barre d'évaluation (22 px + 10 px). */
     .anl-stage { flex-wrap: wrap; }
     .anl-stage .anl-bottombar { flex: 0 0 auto; box-sizing: border-box; width: calc(100% - 32px); margin: 10px auto 0 32px; }
@@ -639,7 +660,7 @@
               </label>
             </div>
 
-            <h3>Coups</h3>
+            <h3 class="anl-moves-title">Coups</h3>
             <div id="anl-moves" class="anl-moves"></div>
 
             <div class="panel-actions">
@@ -903,6 +924,9 @@
       <div id="gameover-icon" class="gameover-icon">♔</div>
       <h3 id="gameover-title">Partie terminée</h3>
       <p id="gameover-reason"></p>
+      <div id="modal-analyse-row" class="modal-actions" hidden>
+        <button id="btn-modal-analyse" class="btn">Analyser</button>
+      </div>
       <div class="modal-actions">
         <button id="btn-modal-undo" class="btn">Quitter</button>
         <button id="btn-modal-new" class="btn primary">Rejouer</button>
