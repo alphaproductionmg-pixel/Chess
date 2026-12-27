@@ -113,6 +113,11 @@
       .anl-coach-bubble { width: 100%; box-sizing: border-box; }
       .anl-chart { height: 84px; }
     }
+    /* Flèche du meilleur coup (Analyse) : calque SVG au-dessus du plateau, sans interaction */
+    #anl-board { position: relative; }
+    #anl-board .anl-arrow { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 6; overflow: visible; }
+    #anl-board .anl-arrow-shaft { stroke: #FFC14F; stroke-width: 0.16; stroke-linecap: round; stroke-opacity: 0.85; }
+    #anl-board .anl-arrow-head { fill: #FFC14F; fill-opacity: 0.9; }
   </style>
 </head>
 <body class="alpha-chess-ui" data-theme="classic" data-contrast="normal" data-relief="3d">
@@ -774,6 +779,10 @@
               <label class="switch"><input type="checkbox" id="opt-eval-bar" checked /><span class="slider"></span></label>
             </div>
             <div class="toggle-row">
+              <div><span>Analyse pendant la partie</span><small>Affiche la barre et l'analyse pendant une partie en cours (masquées par défaut)</small></div>
+              <label class="switch"><input type="checkbox" id="opt-live-analysis" /><span class="slider"></span></label>
+            </div>
+            <div class="toggle-row">
               <div><span>Indicateurs de coups légaux</span><small>Points et anneaux sur les cases jouables</small></div>
               <label class="switch"><input type="checkbox" id="opt-legal-dots" checked /><span class="slider"></span></label>
             </div>
@@ -810,7 +819,7 @@
       <h3 id="gameover-title">Partie terminée</h3>
       <p id="gameover-reason"></p>
       <div class="modal-actions">
-        <button id="btn-modal-undo" class="btn">Annuler coup</button>
+        <button id="btn-modal-undo" class="btn">Quitter</button>
         <button id="btn-modal-new" class="btn primary">Rejouer</button>
       </div>
     </div>

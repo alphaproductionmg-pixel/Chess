@@ -437,6 +437,7 @@ C.click("btn-resign"); // confirm() mocké à true
 await C.wait(80);
 check("solo : abandon → partie terminée", C.status().includes("Défaite"), C.status());
 check("solo : modale de fin ouverte", C.$("gameover-modal").classList.contains("open"));
+check("solo : modale d'abandon sans texte « Échec et mat »", !C.$("gameover-reason").textContent.includes("Échec et mat") && C.$("gameover-title").textContent === "Abandon", C.$("gameover-reason").textContent);
 C.click("btn-modal-new");
 await C.wait(80);
 check("solo : Rejouer → partie active", C.status().includes("Blancs"), C.status());
@@ -476,8 +477,8 @@ await C.wait(100);
 C.click("btn-solo");
 await C.wait(100);
 check("affichage : coordonnées présentes par défaut", !!C.qs("#board .coord-r") && !!C.qs("#board .coord-f"));
-check("affichage : carte d'analyse visible", !C.$("analysis-card").classList.contains("hidden"));
-check("affichage : barre d'éval visible", !C.$("eval-bar").classList.contains("hidden"));
+check("affichage : carte d'analyse masquée pendant la partie (défaut)", C.$("analysis-card").classList.contains("hidden"));
+check("affichage : barre d'éval masquée pendant la partie (défaut)", C.$("eval-bar").classList.contains("hidden"));
 C.click(C.square("e2"));
 await C.wait(30);
 check("affichage : indicateurs légaux présents par défaut", !!C.qs("#board .dot"));

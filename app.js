@@ -95,7 +95,7 @@ function fmtDate(iso) {
 // Préférence locale (localStorage) : aucun changement serveur.
 // ============================================================
 const APPEARANCE_KEY = "alpha_chess_appearance_v1";
-const APPEARANCE_DEFAULT = { theme: "classic", contrast: "normal", coords: true, evalBar: true, legalDots: true, sound: true };
+const APPEARANCE_DEFAULT = { theme: "classic", contrast: "normal", coords: true, evalBar: true, liveAnalysis: false, legalDots: true, sound: true };
 const THEME_IDS = ["classic", "wood", "blue", "slate"];
 const CONTRAST_IDS = ["soft", "normal", "high"];
 
@@ -109,6 +109,7 @@ function loadAppearance() {
       contrast: CONTRAST_IDS.includes(p.contrast) ? p.contrast : APPEARANCE_DEFAULT.contrast,
       coords: typeof p.coords === "boolean" ? p.coords : APPEARANCE_DEFAULT.coords,
       evalBar: typeof p.evalBar === "boolean" ? p.evalBar : APPEARANCE_DEFAULT.evalBar,
+      liveAnalysis: typeof p.liveAnalysis === "boolean" ? p.liveAnalysis : APPEARANCE_DEFAULT.liveAnalysis,
       legalDots: typeof p.legalDots === "boolean" ? p.legalDots : APPEARANCE_DEFAULT.legalDots,
       sound: typeof p.sound === "boolean" ? p.sound : APPEARANCE_DEFAULT.sound,
     };
@@ -131,6 +132,7 @@ function applyAppearance() {
   const sync = (id, val) => { const el = $(id); if (el) el.checked = val; };
   sync("opt-coords", appearance.coords);
   sync("opt-eval-bar", appearance.evalBar);
+  sync("opt-live-analysis", appearance.liveAnalysis);
   sync("opt-legal-dots", appearance.legalDots);
   sync("opt-sound", appearance.sound);
 }
@@ -153,7 +155,7 @@ document.querySelectorAll(".choice-chip[data-contrast]").forEach((b) =>
     applyAppearance();
   })
 );
-[["opt-coords", "coords"], ["opt-eval-bar", "evalBar"], ["opt-legal-dots", "legalDots"], ["opt-sound", "sound"]].forEach(([id, key]) => {
+[["opt-coords", "coords"], ["opt-eval-bar", "evalBar"], ["opt-live-analysis", "liveAnalysis"], ["opt-legal-dots", "legalDots"], ["opt-sound", "sound"]].forEach(([id, key]) => {
   $(id).addEventListener("change", (ev) => {
     appearance[key] = ev.target.checked;
     saveAppearance();
@@ -317,6 +319,29 @@ sb.auth.onAuthStateChange((event, session) => {
 // ============================================================
 // ACCUEIL
 // ============================================================
+// Quitter une partie : en ligne, la partie encore ouverte est close en base (plus de « En cours »).
+// Active = abandon (l'adversaire gagne) ; en attente = annulée. Aucun schéma modifié.
+async function leaveGame() {
+  if (mode === "online" && game && (game.status === "active" || game.status === "waiting")) {
+    const active = game.status === "active";
+    const msg = active
+      ? "Quitter : la partie sera comptée comme abandon (l'adversaire gagne). Continuer ?"
+      : "Annuler cette partie en attente ?";
+    if (!confirm(msg)) return;
+    const patch = active
+      ? { status: "finished", result: myColor === "w" ? "black" : "white", result_reason: "resignation" }
+      : { status: "finished", result: null, result_reason: "cancelled" };
+    const { error } = await sb.from("games").update(patch).eq("id", game.id);
+    if (error) return toast(error.message, "err");
+  }
+  await goHome();
+}
+
+function quitFromModal() {
+  closeModals();
+  return leaveGame();
+}
+
 async function goHome() {
   disconnectChannels();
   stopClock();
@@ -450,8 +475,10 @@ async function loadHistory() {
     const isWhite = g.white_player === user.id;
     const opp = isWhite ? g.black?.username : g.white?.username;
     let cls = "pending", label = "⏳ En cours";
+    if (g.status === "waiting") { cls = "pending"; label = "⏳ En attente"; }
     if (g.status === "finished") {
-      if (!g.result || g.result === "draw") { cls = "draw"; label = "½–½ Nulle"; }
+      if (!g.black_player && !g.result) { cls = "draw"; label = "⊘ Annulée"; }
+      else if (!g.result || g.result === "draw") { cls = "draw"; label = "½–½ Nulle"; }
       else if ((g.result === "white") === isWhite) { cls = "win"; label = "✅ Victoire"; }
       else { cls = "loss"; label = "❌ Défaite"; }
     }
@@ -460,10 +487,40 @@ async function loadHistory() {
     div.innerHTML = `
       <span><strong>${isWhite ? "♔" : "♚"} vs ${opp ? "α " + escapeHtml(opp) : "?"}</strong>
         <span class="history-meta"> · ${fmtDate(g.created_at)}</span></span>
-      <span class="result ${cls}">${label}</span>`;
+      <span class="result ${cls}">${label}</span>
+      ${g.status === "finished" ? `<button class="btn tiny" data-analyse="${escapeHtml(g.id)}">Analyser la partie</button>` : ""}`;
     list.appendChild(div);
   }
 }
+
+// « Analyser la partie » : rejoue les coups enregistrés (table moves) dans la vue Analyse.
+async function analyseGame(id) {
+  const { data: mvs, error } = await sb
+    .from("moves")
+    .select("san, move_number")
+    .eq("game_id", id)
+    .order("move_number", { ascending: true });
+  if (error) return toast(error.message, "err");
+  const c = new Chess(START_FEN);
+  const line = [];
+  for (const m of mvs || []) {
+    const mv = c.move(m.san);
+    if (!mv) return toast("Historique de coups invalide : analyse impossible.", "err");
+    line.push({ san: mv.san, uci: mv.from + mv.to + (mv.promotion || ""), fen: c.fen() });
+  }
+  const g = historyGames.find((x) => x.id === id);
+  anlApply({
+    start: START_FEN,
+    line,
+    headers: { White: g?.white?.username || "", Black: g?.black?.username || "" },
+  });
+  show("analysis");
+}
+
+$("history-list").addEventListener("click", (ev) => {
+  const btn = ev.target.closest("[data-analyse]");
+  if (btn) analyseGame(btn.dataset.analyse);
+});
 
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) =>
@@ -972,6 +1029,37 @@ function findBestSoloMove(depth) {
   return bestMove;
 }
 
+// Réglages de l'IA de partie (Stockfish) selon la difficulté : force, profondeur, temps de réflexion.
+const SOLO_AI_LEVELS = {
+  1: { skill: 1, depth: 3, movetime: 150 },    // Facile
+  2: { skill: 8, depth: 6, movetime: 400 },    // Moyen
+  3: { skill: 20, depth: 12, movetime: 1000 }, // Difficile
+};
+let soloEngineWarned = false;
+
+// Coup de l'IA : Stockfish d'abord ; repli vers le minimax JS seulement si le moteur est indisponible.
+async function soloChooseMove() {
+  const cfg = SOLO_AI_LEVELS[solo.difficulty] || SOLO_AI_LEVELS[2];
+  try {
+    const uci = await sfPlay(chess.fen(), cfg);
+    if (!uci || uci === "(none)") return null; // aucun coup légal : la fin de partie est gérée par soloEnd()
+    if (!/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci)) throw new Error(`coup moteur invalide : ${uci}`);
+    return { from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || undefined };
+  } catch (err) {
+    console.warn("Stockfish indisponible pour l'IA, repli minimax :", err.message || err);
+    if (!soloEngineWarned) {
+      soloEngineWarned = true;
+      toast("Moteur indisponible : l'IA joue en mode de repli.", "err");
+    }
+    try {
+      return findBestSoloMove(solo.difficulty);
+    } catch (fallbackErr) {
+      console.error(fallbackErr);
+      return null;
+    }
+  }
+}
+
 function maybeTriggerAI() {
   if (mode !== "solo" || !game || game.status !== "active" || chess.isGameOver()) return;
   if (chess.turn() === solo.humanColor) return;
@@ -982,17 +1070,14 @@ function maybeTriggerAI() {
   renderSide();
   $("game-status").textContent = "⏳ L'IA réfléchit…";
 
-  setTimeout(() => {
+  setTimeout(async () => {
     if (gen !== solo.gen) return; // partie relancée entre-temps : ignorer ce timer
+    const fenBefore = chess.fen();
+    const best = await soloChooseMove();
     solo.thinking = false;
+    if (gen !== solo.gen) return;
     if (mode !== "solo" || !game?.solo || game.status !== "active" || chess.isGameOver()) return;
-
-    let best = null;
-    try {
-      best = findBestSoloMove(solo.difficulty);
-    } catch (err) {
-      console.error(err);
-    }
+    if (chess.fen() !== fenBefore) return; // position modifiée pendant le calcul : coup périmé
     if (best) {
       const snap = { fen: chess.fen(), lastMove };
       const mv = chess.move({ from: best.from, to: best.to, promotion: best.promotion || "q" });
@@ -1046,6 +1131,9 @@ function openGameOverModal(end) {
   if (isTimeout) {
     $("gameover-icon").textContent = "⏱";
     $("gameover-title").textContent = "Temps écoulé !";
+  } else if (end.result_reason === "resignation") {
+    $("gameover-icon").textContent = "🏳";
+    $("gameover-title").textContent = "Abandon";
   } else {
     $("gameover-icon").textContent = isDraw ? "½" : (chess.turn() === "w" ? "♚" : "♔");
     $("gameover-title").textContent = isDraw ? "Match nul" : "Échec et mat !";
@@ -1082,7 +1170,8 @@ function undoMove() {
 }
 
 $("btn-undo").addEventListener("click", undoMove);
-$("btn-modal-undo").addEventListener("click", undoMove);
+// Modale de fin : « Quitter » (l'annulation reste dans le panneau, partie active seulement)
+$("btn-modal-undo").addEventListener("click", quitFromModal);
 $("btn-modal-new").addEventListener("click", restartMode);
 $("btn-solo-new").addEventListener("click", restartMode);
 
@@ -1337,6 +1426,9 @@ function endMessage(end) {
   if (end.result_reason === "timeout") {
     return iWon ? "⏱ Vous gagnez sur temps ! (adversaire épuisé)" : "⏱ Temps écoulé — vous perdez.";
   }
+  if (end.result_reason === "resignation") {
+    return iWon ? "🏆 Votre adversaire a abandonné — vous gagnez !" : "🏳 Vous avez abandonné.";
+  }
   return iWon ? "🏆 Échec et mat — vous gagnez !" : "Échec et mat — vous perdez.";
 }
 
@@ -1370,7 +1462,7 @@ $("btn-resign").addEventListener("click", async () => {
   toast("Vous avez abandonné.", "err");
 });
 
-$("btn-leave").addEventListener("click", goHome);
+$("btn-leave").addEventListener("click", leaveGame);
 
 $("btn-copy-code").addEventListener("click", async () => {
   if (!game) return;
@@ -1412,7 +1504,9 @@ function renderAnalysis() {
   const card = $("analysis-card");
   const bar = $("eval-bar");
   if (!card || !bar) return;
-  const on = !!appearance.evalBar;
+  // Partie en cours : barre et analyse masquées, sauf option explicite « Analyse pendant la partie ».
+  const liveGame = !!game && game.status === "active" && mode !== "analysis";
+  const on = !!appearance.evalBar && (!liveGame || !!appearance.liveAnalysis);
   card.classList.toggle("hidden", !on);
   bar.classList.toggle("hidden", !on);
   if (!on) return;
@@ -2273,6 +2367,7 @@ const sfEngine = {
   queue: [],
   busy: false,
   multipv: 1,            // valeur courante de MultiPV dans le worker
+  skill: 20,             // Skill Level courant : 20 = pleine force (analyse) ; l'IA de partie règle selon la difficulté
   cache: new Map(),
 };
 
@@ -2308,6 +2403,7 @@ function sfStart() {
     // Le moteur lit l'URL de son .wasm dans le fragment (#) de son URL de Worker.
     sfEngine.worker = new Worker(`${jsUrl}#${encodeURIComponent(wasmUrl)}`);
     sfEngine.multipv = 1;
+    sfEngine.skill = 20;
     sfEngine.worker.onmessage = (ev) => sfOnLine(String(ev.data));
     sfEngine.worker.onerror = () => { sfEngine.failed = "le moteur a planté"; };
     await sfHandshake("uci", /^uciok/);
@@ -2342,6 +2438,42 @@ function sfParse(infoLine, best, fen) {
   return { best: validUci, cpWhite: sign * cp, mateWhite, pv };
 }
 
+// Réglage de force (UCI « Skill Level », 0–20). Ne change que si nécessaire.
+function sfApplySkill(level) {
+  if (sfEngine.skill === level) return;
+  sfEngine.worker.postMessage(`setoption name Skill Level value ${level}`);
+  sfEngine.skill = level;
+}
+
+// Lance une recherche et renvoie le coup (bestmove) ; délai maximal borné.
+function sfGo(positionCmd, goCmd, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      sfEngine.job = null;
+      reject(new Error("délai de calcul dépassé"));
+    }, timeoutMs);
+    sfEngine.job = {
+      last: null,
+      lines: {},
+      done: (bestMove) => {
+        clearTimeout(timer);
+        sfEngine.job = null;
+        resolve(bestMove);
+      },
+    };
+    sfEngine.worker.postMessage(positionCmd);
+    sfEngine.worker.postMessage(goCmd);
+  });
+}
+
+// Coup de l'IA de partie demandé au moteur (file partagée avec l'analyse, exécutée une à la fois).
+function sfPlay(fen, cfg) {
+  return new Promise((resolve, reject) => {
+    sfEngine.queue.push({ kind: "play", fen, skill: cfg.skill, depth: cfg.depth, movetime: cfg.movetime, resolve, reject });
+    sfPump();
+  });
+}
+
 const sfPending = new Map(); // clé → promesse : évite de calculer deux fois la même position
 function sfKey(fen, depth, multipv) { return `${depth}|${multipv}|${fen}`; }
 function sfEvaluate(fen, depth, multipv = 1) {
@@ -2371,9 +2503,22 @@ async function sfPump() {
   if (!task) return;
   sfEngine.busy = true;
   try {
+    // Coup de l'IA de partie : Skill Level / profondeur / temps selon la difficulté, sans cache.
+    if (task.kind === "play") {
+      await sfStart();
+      if (sfEngine.multipv !== 1) {
+        sfEngine.worker.postMessage("setoption name MultiPV value 1");
+        sfEngine.multipv = 1;
+      }
+      sfApplySkill(task.skill);
+      const best = await sfGo(`position fen ${task.fen}`, `go depth ${task.depth} movetime ${task.movetime}`, task.movetime + 8000);
+      task.resolve(best);
+      return;
+    }
     // Position illégale (le camp qui n'a pas le trait est en échec) : pas d'appel au moteur, pas de score inventé.
     if (sfIllegal(task.fen)) throw new Error("position illégale : le camp qui ne joue pas est en échec");
     await sfStart();
+    sfApplySkill(20); // analyse : toujours pleine force
     if (sfEngine.multipv !== task.multipv) {
       sfEngine.worker.postMessage(`setoption name MultiPV value ${task.multipv}`);
       sfEngine.multipv = task.multipv;
@@ -2635,6 +2780,51 @@ function anlRenderBoard() {
       board.appendChild(div);
     }
   }
+  anlDrawArrow();
+}
+
+// Flèche du meilleur coup Stockfish (from → to) : calque SVG au-dessus du plateau Analyse.
+// Affichée seulement si l'évaluation correspond à la position courante ; sinon effacée.
+function anlDrawArrow() {
+  const board = $("anl-board");
+  if (!board) return;
+  board.querySelectorAll(".anl-arrow").forEach((n) => n.remove());
+  const cur = anl.cur;
+  if (!anl.engineOn || !cur || !cur.best || cur.fen !== anlFenAt(anl.ply)) return;
+  const NS = "http://www.w3.org/2000/svg";
+  // Centre d'une case dans le repère 0–8, en tenant compte de l'orientation.
+  const pt = (sq) => {
+    const rr = 8 - Number(sq[1]);                 // ligne (0 = 8e rang)
+    const cc = sq.charCodeAt(0) - 97;             // colonne (0 = a)
+    const vr = anl.flipped ? 7 - rr : rr;
+    const vc = anl.flipped ? 7 - cc : cc;
+    return [vc + 0.5, vr + 0.5];
+  };
+  const [x1, y1] = pt(cur.best.slice(0, 2));
+  const [x2, y2] = pt(cur.best.slice(2, 4));
+  const dx = x2 - x1, dy = y2 - y1;
+  const len = Math.hypot(dx, dy) || 1;
+  const ux = dx / len, uy = dy / len;
+  const head = 0.42, half = 0.22;
+  const ex = x2 - ux * 0.18, ey = y2 - uy * 0.18;  // fin du trait, avant la pointe
+  const bx = x2 - ux * head, by = y2 - uy * head;  // base de la pointe
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("class", "anl-arrow");
+  svg.setAttribute("viewBox", "0 0 8 8");
+  svg.setAttribute("aria-hidden", "true");
+  const line = document.createElementNS(NS, "line");
+  line.setAttribute("x1", x1); line.setAttribute("y1", y1);
+  line.setAttribute("x2", ex); line.setAttribute("y2", ey);
+  line.setAttribute("class", "anl-arrow-shaft");
+  const poly = document.createElementNS(NS, "polygon");
+  poly.setAttribute("points", [
+    `${x2},${y2}`,
+    `${bx - uy * half},${by + ux * half}`,
+    `${bx + uy * half},${by - ux * half}`,
+  ].join(" "));
+  poly.setAttribute("class", "anl-arrow-head");
+  svg.append(line, poly);
+  board.appendChild(svg);
 }
 
 function anlRenderMoves() {
@@ -2783,6 +2973,7 @@ function anlUpdateEval() {
       const bestSan = sanOf(fen, ev.best);
       anl.cur = { fen, pv: ev.pv || [], best: ev.best };
       anlRenderEval(ev, `Stockfish 19 · profondeur ${anl.depth}`, bestSan);
+      anlDrawArrow();
       anlRenderSuggest(ev.multi || [], fen, "Le moteur n'a renvoyé aucune variante.");
       anlRenderChart();
       anlRenderPanel();
