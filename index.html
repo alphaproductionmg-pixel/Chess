@@ -7,6 +7,7 @@
   <meta name="description" content="α Chess — jeu d'échecs en ligne avec comptes, parties en temps réel, exercices et analyse." />
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/alphaproductionmg-pixel/Chess@73d14be7e5f71d14b6c32bbc43d1b93e18d202ee/style.css" integrity="sha384-4xBueaARl1/KJI0K+QJTR7pbzZeweBbEeDhQqIBeZeaLSR73Ex305ldDWjGVHXCT" crossorigin="anonymous" />
+  <link rel="stylesheet" href="alpha-ui.css" />
   <style>
     .anl-moves { display: grid; grid-template-columns: auto 1fr 1fr; gap: 4px 6px; max-height: 240px; overflow: auto; align-items: center; }
     .anl-num { color: var(--muted, #94a3b8); font-size: .85em; text-align: right; }
@@ -114,7 +115,7 @@
     }
   </style>
 </head>
-<body data-theme="classic" data-contrast="normal">
+<body class="alpha-chess-ui" data-theme="classic" data-contrast="normal" data-relief="3d">
 
   <!-- ============ AUTH ============ -->
   <section id="screen-auth" class="screen hidden">

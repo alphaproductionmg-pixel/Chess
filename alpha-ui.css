@@ -1,0 +1,2790 @@
+/* alpha-ui.css — interface « α Chess » (aperçu validé), extraite de alpha-chess-tout-en-un.html.
+   Portée : toutes les règles sont préfixées par .alpha-chess-ui (classe posée sur <body>).
+   Variables : les 8 variables communes gardent leur nom ; les autres sont préfixées --ac-.
+   Ce fichier ne contient ni logique ni script. */
+.alpha-chess-ui {
+  --ac-bg: #212121;
+  --ac-card: #591D1D;
+  --ac-bg-2: #000000;
+  --ac-accent-ui: #FFC14F;
+  --ac-text: #F7FBFF;
+  --ac-muted: #FFFFFF;
+  --ac-line: #424242;
+  --ac-bg-deep: #151515;
+  --ac-card-top: #652525;
+  --ac-card-hover: #6D2929;
+  --ac-card-lip: #310E0E;
+  --ac-bg-2-soft: #141414;
+  --ac-bg-2-lip: #000000;
+  --ac-accent-top: #FFD178;
+  --ac-accent-hover: #FFD88D;
+  --ac-accent-lip: #9F7018;
+  --ac-accent-ink: #1A1205;
+  --ac-accent-glow: rgba(255, 193, 79, 0.28);
+  --ac-line-strong: #626262;
+  --ac-text-soft: rgba(247, 251, 255, 0.84);
+  --ac-muted-soft: rgba(255, 255, 255, 0.80);
+  --ok: #34D399;
+  --danger: #F87171;
+  --ac-info: #7DD3FC;
+  --ac-sq-light: #ebecd0;
+  --ac-sq-dark: #779556;
+  --sq-light-last: #f6f669;
+  --sq-dark-last: #baca2b;
+  --sq-check: radial-gradient(circle, rgba(239, 68, 68, 0.95) 0%, rgba(185, 28, 28, 0.65) 70%, transparent 100%);
+  --piece-contrast: 1;
+  --ac-radius: 18px;
+  --radius-sm: 12px;
+  --ac-bevel-hi: inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 -2px 0 rgba(0, 0, 0, 0.28);
+  --ac-shadow-card: 0 6px 0 var(--ac-card-lip), 0 14px 28px rgba(0, 0, 0, 0.45), var(--ac-bevel-hi);
+  --ac-shadow-card-hover: 0 9px 0 var(--ac-card-lip), 0 20px 36px rgba(0, 0, 0, 0.54), inset 0 1px 0 rgba(255, 255, 255, 0.24), inset 0 -2px 0 rgba(0, 0, 0, 0.26);
+  --ac-shadow-card-press: 0 2px 0 var(--ac-card-lip), 0 6px 12px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  --ac-shadow-btn: 0 4px 0 var(--ac-bg-2-lip), 0 8px 14px rgba(0, 0, 0, 0.40), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  --ac-shadow-btn-accent: 0 4px 0 var(--ac-accent-lip), 0 10px 18px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  --ac-shadow-inset: inset 0 2px 6px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --ac-topbar-h: 62px;
+}
+body.alpha-chess-ui[data-relief="flat"] {
+  --ac-bevel-hi: none;
+  --ac-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --ac-shadow-card-hover: 0 4px 12px rgba(0, 0, 0, 0.3);
+  --ac-shadow-card-press: none;
+  --ac-shadow-btn: none;
+  --ac-shadow-btn-accent: none;
+  --ac-shadow-inset: none;
+}
+body.alpha-chess-ui[data-theme="wood"] {
+  --ac-sq-light: #f0d9b5;
+  --ac-sq-dark: #b58863;
+  --sq-light-last: #f7ec8d;
+  --sq-dark-last: #c9aa48;
+}
+body.alpha-chess-ui[data-theme="blue"] {
+  --ac-sq-light: #dee3e6;
+  --ac-sq-dark: #8ca2ad;
+  --sq-light-last: #a8d8ff;
+  --sq-dark-last: #6698c4;
+}
+body.alpha-chess-ui[data-theme="slate"] {
+  --ac-sq-light: #cbd5e1;
+  --ac-sq-dark: #475569;
+  --sq-light-last: #fde68a;
+  --sq-dark-last: #a1882f;
+}
+body.alpha-chess-ui[data-contrast="high"] {
+  --piece-contrast: 1.18;
+}
+body.alpha-chess-ui[data-contrast="soft"] {
+  --piece-contrast: 0.9;
+}
+.alpha-chess-ui * {
+  box-sizing: border-box;
+}
+.alpha-chess-ui html, body.alpha-chess-ui {
+  margin: 0;
+  padding: 0;
+  background-color: var(--ac-bg);
+  color: var(--ac-text);
+  font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  min-height: 100%;
+  -webkit-font-smoothing: antialiased;
+}
+body.alpha-chess-ui {
+  background-image:
+    radial-gradient(ellipse at 18% -8%, rgba(255, 255, 255, 0.045), transparent 44%),
+    radial-gradient(ellipse at 92% 105%, rgba(0, 0, 0, 0.28), transparent 46%);
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+.alpha-chess-ui .hidden {
+  display: none !important;
+}
+.alpha-chess-ui .muted {
+  color: var(--ac-muted-soft);
+}
+.alpha-chess-ui button, .alpha-chess-ui input, .alpha-chess-ui select {
+  font-family: inherit;
+}
+.alpha-chess-ui :focus-visible {
+  outline: 2px solid var(--ac-accent-ui);
+  outline-offset: 2px;
+}
+.alpha-chess-ui .topbar {
+  height: var(--ac-topbar-h);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 18px;
+  background: var(--ac-bg-2);
+  border-bottom: 1px solid var(--ac-line);
+  box-shadow: 0 5px 18px rgba(0, 0, 0, 0.42), inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+  position: sticky;
+  top: 0;
+  z-index: 60;
+}
+body.alpha-chess-ui[data-relief="flat"] .topbar {
+  box-shadow: none;
+}
+.alpha-chess-ui .topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.alpha-chess-ui .brand {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  font-size: 1.42rem;
+  font-weight: 800;
+  cursor: pointer;
+  user-select: none;
+  background: transparent;
+  border: 0;
+  padding: 2px 4px;
+  color: var(--ac-text);
+  letter-spacing: -0.01em;
+}
+.alpha-chess-ui .brand-alpha {
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  color: var(--ac-accent-ui);
+  font-size: 1.85rem;
+  line-height: 1;
+  text-shadow: 0 2px 10px var(--ac-accent-glow);
+}
+.alpha-chess-ui .topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.alpha-chess-ui .preview-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  background: var(--ac-card);
+  border: 1px solid var(--ac-line);
+  color: var(--ac-text);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  white-space: nowrap;
+}
+.alpha-chess-ui .preview-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ac-accent-ui);
+  box-shadow: 0 0 8px var(--ac-accent-ui);
+}
+.alpha-chess-ui .user-pill {
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ac-muted);
+  background: var(--ac-bg);
+  border: 1px solid var(--ac-line);
+  white-space: nowrap;
+}
+.alpha-chess-ui #mobile-menu-btn {
+  display: none;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 11px;
+  background: var(--ac-card);
+  border: 1px solid var(--ac-line);
+  color: var(--ac-text);
+  cursor: pointer;
+  box-shadow: var(--ac-shadow-btn);
+}
+.alpha-chess-ui .app-shell {
+  display: flex;
+  align-items: flex-start;
+  min-height: calc(100vh - var(--ac-topbar-h));
+}
+.alpha-chess-ui .nav-sidebar {
+  width: 248px;
+  flex-shrink: 0;
+  background: var(--ac-bg-2);
+  border-right: 1px solid var(--ac-line);
+  display: flex;
+  flex-direction: column;
+  padding: 18px 14px;
+  position: sticky;
+  top: var(--ac-topbar-h);
+  height: calc(100vh - var(--ac-topbar-h));
+  box-shadow: 4px 0 22px rgba(0, 0, 0, 0.28);
+  z-index: 40;
+}
+.alpha-chess-ui .nav-links {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+}
+.alpha-chess-ui .nav-btn {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--ac-muted-soft);
+  padding: 11px 13px;
+  border-radius: 14px;
+  font-size: 0.9rem;
+  font-weight: 650;
+  cursor: pointer;
+  text-align: left;
+  transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+.alpha-chess-ui .nav-btn:hover {
+  background: var(--ac-bg);
+  color: var(--ac-text);
+  border-color: var(--ac-line);
+}
+.alpha-chess-ui .nav-btn.active {
+  background: linear-gradient(180deg, var(--ac-card-top), var(--ac-card));
+  border-color: var(--ac-line-strong);
+  color: var(--ac-text);
+  box-shadow: 0 4px 0 var(--ac-card-lip), 0 9px 16px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+body.alpha-chess-ui[data-relief="flat"] .nav-btn.active {
+  background: var(--ac-card);
+  box-shadow: none;
+}
+.alpha-chess-ui .nav-btn.active .nav-icon {
+  color: var(--ac-accent-ui);
+}
+.alpha-chess-ui .nav-icon {
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  opacity: 0.92;
+}
+.alpha-chess-ui .nav-icon svg {
+  width: 18px;
+  height: 18px;
+}
+.alpha-chess-ui .profile-mini {
+  border-top: 1px solid var(--ac-line);
+  padding-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.alpha-chess-ui .profile-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 13px;
+  background: var(--ac-bg);
+  border: 1px solid var(--ac-line);
+}
+.alpha-chess-ui .avatar-circle {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, var(--ac-accent-top), var(--ac-accent-ui));
+  color: var(--ac-accent-ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 850;
+  font-size: 0.95rem;
+  flex-shrink: 0;
+  box-shadow: 0 3px 0 var(--ac-accent-lip), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+.alpha-chess-ui .profile-meta {
+  min-width: 0;
+  flex: 1;
+}
+.alpha-chess-ui .profile-name {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--ac-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.alpha-chess-ui .profile-sub {
+  font-size: 0.72rem;
+  color: var(--ac-accent-ui);
+  font-weight: 700;
+}
+.alpha-chess-ui main.main-area {
+  padding: 24px 28px 64px;
+  max-width: 1220px;
+  margin: 0 auto;
+  width: 100%;
+  min-width: 0;
+}
+.alpha-chess-ui .view-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 22px;
+}
+.alpha-chess-ui .view-header h1 {
+  font-size: clamp(1.55rem, 2.8vw, 2.05rem);
+  font-weight: 850;
+  letter-spacing: -0.025em;
+  margin: 0;
+  color: var(--ac-text);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+}
+.alpha-chess-ui .view-header p {
+  font-size: 0.92rem;
+  color: var(--ac-muted-soft);
+  margin: 5px 0 0;
+  max-width: 720px;
+  line-height: 1.45;
+}
+.alpha-chess-ui .card, .alpha-chess-ui .panel-card, .alpha-chess-ui .stat-card, .alpha-chess-ui .quick-card, .alpha-chess-ui .lesson-card {
+  background: linear-gradient(180deg, var(--ac-card-top) 0%, var(--ac-card) 58%, var(--ac-card) 100%);
+  border: 1px solid var(--ac-line);
+  border-radius: var(--ac-radius);
+  box-shadow: var(--ac-shadow-card);
+  position: relative;
+}
+body.alpha-chess-ui[data-relief="flat"] .card, body.alpha-chess-ui[data-relief="flat"] .panel-card, body.alpha-chess-ui[data-relief="flat"] .stat-card, body.alpha-chess-ui[data-relief="flat"] .quick-card, body.alpha-chess-ui[data-relief="flat"] .lesson-card {
+  background: var(--ac-card);
+}
+.alpha-chess-ui .card, .alpha-chess-ui .panel-card {
+  padding: 20px;
+}
+.alpha-chess-ui .panel-card h3, .alpha-chess-ui .card h2 {
+  margin: 0 0 12px;
+  color: var(--ac-text);
+}
+.alpha-chess-ui .panel-card h3 {
+  font-size: 0.98rem;
+  font-weight: 750;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.alpha-chess-ui .panel-card h3 .h3-icon {
+  color: var(--ac-accent-ui);
+  display: inline-flex;
+}
+.alpha-chess-ui .panel-card h3 .h3-icon svg {
+  width: 18px;
+  height: 18px;
+}
+.alpha-chess-ui .section-sub {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ac-muted-soft);
+  font-weight: 750;
+  margin: 18px 0 10px;
+}
+.alpha-chess-ui .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: var(--ac-bg-2);
+  color: var(--ac-text);
+  border: 1px solid var(--ac-line);
+  border-radius: var(--radius-sm);
+  padding: 10px 15px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: var(--ac-shadow-btn);
+  transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease, box-shadow 0.12s ease;
+  white-space: nowrap;
+}
+.alpha-chess-ui .btn:hover:not(:disabled) {
+  background: var(--ac-bg-2-soft);
+  border-color: var(--ac-line-strong);
+  transform: translateY(-1px);
+}
+.alpha-chess-ui .btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--ac-bg-2-lip), 0 4px 8px rgba(0, 0, 0, 0.35);
+}
+.alpha-chess-ui .btn.primary {
+  background: linear-gradient(180deg, var(--ac-accent-top) 0%, var(--ac-accent-ui) 100%);
+  color: var(--ac-accent-ink);
+  border-color: rgba(255, 255, 255, 0.42);
+  box-shadow: var(--ac-shadow-btn-accent);
+}
+body.alpha-chess-ui[data-relief="flat"] .btn.primary {
+  background: var(--ac-accent-ui);
+}
+.alpha-chess-ui .btn.primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, var(--ac-accent-hover) 0%, var(--ac-accent-ui) 100%);
+  filter: brightness(1.03);
+}
+.alpha-chess-ui .btn.primary:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--ac-accent-lip), 0 4px 8px rgba(0, 0, 0, 0.35);
+}
+.alpha-chess-ui .btn.ghost {
+  background: transparent;
+  box-shadow: none;
+  border-color: transparent;
+  color: var(--ac-muted-soft);
+}
+.alpha-chess-ui .btn.ghost:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: var(--ac-line);
+  color: var(--ac-text);
+}
+.alpha-chess-ui .btn.danger {
+  background: rgba(0, 0, 0, 0.42);
+  border-color: rgba(248, 113, 113, 0.55);
+  color: #FCA5A5;
+}
+.alpha-chess-ui .btn.danger:hover:not(:disabled) {
+  background: rgba(220, 38, 38, 0.25);
+  border-color: var(--danger);
+  color: #FFFFFF;
+}
+.alpha-chess-ui .btn.tiny {
+  padding: 6px 10px;
+  font-size: 0.8rem;
+}
+.alpha-chess-ui .btn.block {
+  width: 100%;
+}
+.alpha-chess-ui .btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.alpha-chess-ui .btn svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+.alpha-chess-ui .stats-strip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.alpha-chess-ui .stat-card {
+  padding: 14px 16px;
+}
+.alpha-chess-ui .stat-label {
+  font-size: 0.74rem;
+  color: var(--ac-muted);
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+.alpha-chess-ui .stat-value {
+  font-size: 1.55rem;
+  font-weight: 850;
+  margin-top: 4px;
+  color: var(--ac-text);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.48);
+}
+.alpha-chess-ui .quick-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 16px;
+}
+.alpha-chess-ui .quick-card {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+  text-align: left;
+  color: var(--ac-text);
+  transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+}
+.alpha-chess-ui .quick-card:hover {
+  border-color: var(--ac-accent-ui);
+  transform: translateY(-3px);
+  box-shadow: var(--ac-shadow-card-hover);
+}
+.alpha-chess-ui .quick-card:active {
+  transform: translateY(3px);
+  box-shadow: var(--ac-shadow-card-press);
+}
+.alpha-chess-ui .qc-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ac-bg-2);
+  border: 1px solid var(--ac-line);
+  color: var(--ac-accent-ui);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+.alpha-chess-ui .qc-icon svg {
+  width: 22px;
+  height: 22px;
+}
+.alpha-chess-ui .quick-card h3 {
+  font-size: 1.05rem;
+  font-weight: 800;
+  margin: 0;
+  color: var(--ac-text);
+}
+.alpha-chess-ui .quick-card p {
+  font-size: 0.85rem;
+  color: var(--ac-muted);
+  line-height: 1.45;
+  margin: 0;
+  opacity: 0.92;
+}
+.alpha-chess-ui .join-card {
+  padding: 16px 20px;
+  margin-bottom: 16px;
+}
+.alpha-chess-ui .join-flex {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.alpha-chess-ui .join-flex-label {
+  font-size: 0.92rem;
+  font-weight: 650;
+  color: var(--ac-muted);
+}
+.alpha-chess-ui .join-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex: 1;
+  min-width: 260px;
+  max-width: 420px;
+}
+.alpha-chess-ui input[type="text"], .alpha-chess-ui input[type="email"], .alpha-chess-ui input[type="password"], .alpha-chess-ui select {
+  background: var(--ac-bg-2);
+  border: 1px solid var(--ac-line);
+  color: var(--ac-text);
+  border-radius: var(--radius-sm);
+  padding: 10px 13px;
+  font-size: 0.92rem;
+  box-shadow: var(--ac-shadow-inset);
+  width: 100%;
+  transition: border-color 0.15s ease;
+}
+.alpha-chess-ui input:focus, .alpha-chess-ui select:focus {
+  border-color: var(--ac-accent-ui);
+  outline: none;
+}
+.alpha-chess-ui .join-row input {
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-weight: 750;
+}
+.alpha-chess-ui .history-card h2 {
+  font-size: 1.08rem;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.alpha-chess-ui .history-card h2 svg {
+  color: var(--ac-accent-ui);
+  width: 19px;
+  height: 19px;
+}
+.alpha-chess-ui .history-empty {
+  color: var(--ac-muted);
+  margin: 0;
+  font-size: 0.9rem;
+  opacity: 0.92;
+}
+.alpha-chess-ui .history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.alpha-chess-ui .history-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: var(--ac-bg-2);
+  border: 1px solid var(--ac-line);
+  border-radius: 12px;
+  padding: 11px 14px;
+  font-size: 0.88rem;
+  color: var(--ac-text);
+}
+.alpha-chess-ui .history-res {
+  font-weight: 800;
+}
+.alpha-chess-ui .history-res.win {
+  color: var(--ok);
+}
+.alpha-chess-ui .history-res.loss {
+  color: var(--danger);
+}
+.alpha-chess-ui .history-res.draw {
+  color: var(--ac-muted-soft);
+}
+.alpha-chess-ui .setup-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.alpha-chess-ui .mode-col {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-bottom: 16px;
+}
+.alpha-chess-ui .option-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.alpha-chess-ui .choice-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.alpha-chess-ui .choice-chip, .alpha-chess-ui .cadence-btn, .alpha-chess-ui .swatch-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--ac-line);
+  background: var(--ac-bg-2);
+  color: var(--ac-muted);
+  font-weight: 700;
+  font-size: 0.85rem;
+  cursor: pointer;
+  box-shadow: var(--ac-shadow-btn);
+  transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+.alpha-chess-ui .choice-chip {
+  flex: 1;
+}
+.alpha-chess-ui .choice-chip:hover, .alpha-chess-ui .cadence-btn:hover, .alpha-chess-ui .swatch-btn:hover {
+  border-color: var(--ac-line-strong);
+  color: var(--ac-text);
+}
+.alpha-chess-ui .choice-chip.selected, .alpha-chess-ui .cadence-btn.selected, .alpha-chess-ui .swatch-btn.selected {
+  background: linear-gradient(180deg, var(--ac-accent-top), var(--ac-accent-ui));
+  color: var(--ac-accent-ink);
+  border-color: rgba(255, 255, 255, 0.45);
+  box-shadow: var(--ac-shadow-btn-accent);
+}
+body.alpha-chess-ui[data-relief="flat"] .choice-chip.selected, body.alpha-chess-ui[data-relief="flat"] .cadence-btn.selected, body.alpha-chess-ui[data-relief="flat"] .swatch-btn.selected {
+  background: var(--ac-accent-ui);
+}
+.alpha-chess-ui .cadence-cat {
+  margin-bottom: 12px;
+}
+.alpha-chess-ui .cadence-cat-label {
+  font-size: 0.74rem;
+  font-weight: 750;
+  color: var(--ac-muted-soft);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-bottom: 7px;
+}
+.alpha-chess-ui .cadence-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.alpha-chess-ui .cadence-btn {
+  flex-direction: column;
+  min-width: 78px;
+  gap: 2px;
+  padding: 9px 12px;
+}
+.alpha-chess-ui .tc-main {
+  font-size: 0.96rem;
+  font-weight: 850;
+}
+.alpha-chess-ui .tc-sub {
+  font-size: 0.68rem;
+  opacity: 0.82;
+}
+.alpha-chess-ui .setup-footer {
+  margin-top: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.alpha-chess-ui .game-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 310px;
+  gap: 18px;
+  align-items: start;
+}
+.alpha-chess-ui .board-side {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.alpha-chess-ui .player-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  background: var(--ac-card);
+  border: 1px solid var(--ac-line);
+  border-radius: 14px;
+  padding: 9px 14px;
+  font-weight: 700;
+  box-shadow: 0 4px 0 var(--ac-card-lip), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+.alpha-chess-ui .player-bar.turn {
+  border-color: var(--ac-accent-ui);
+}
+.alpha-chess-ui .player-info {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.alpha-chess-ui .turn-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--ac-line-strong);
+  flex-shrink: 0;
+}
+.alpha-chess-ui .turn-dot.active {
+  background: var(--ac-accent-ui);
+  box-shadow: 0 0 10px var(--ac-accent-ui);
+}
+.alpha-chess-ui .clock-box {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 1rem;
+  font-weight: 800;
+  padding: 5px 11px;
+  border-radius: 9px;
+  background: var(--ac-bg-2);
+  border: 1px solid var(--ac-line);
+  color: var(--ac-text);
+  min-width: 72px;
+  text-align: center;
+}
+.alpha-chess-ui .board-stage {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 610px;
+  margin: 0 auto;
+}
+.alpha-chess-ui .eval-bar-wrap {
+  width: 24px;
+  min-width: 24px;
+  border-radius: 9px;
+  overflow: hidden;
+  background: #1a1e26;
+  border: 1px solid var(--ac-line-strong);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  box-shadow: var(--ac-shadow-btn);
+}
+.alpha-chess-ui .eval-fill-white {
+  width: 100%;
+  height: 52%;
+  background: linear-gradient(180deg, #f8fafc, #e2e8f0);
+}
+.alpha-chess-ui .eval-midline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 2px;
+  background: var(--ac-accent-ui);
+}
+.alpha-chess-ui .board-container {
+  flex: 1;
+  max-width: 560px;
+  aspect-ratio: 1 / 1;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 2px solid var(--ac-line-strong);
+  box-shadow: 0 8px 0 var(--ac-bg-2-lip), 0 22px 46px rgba(0, 0, 0, 0.58);
+  user-select: none;
+}
+.alpha-chess-ui .board {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  grid-template-rows: repeat(8, 1fr);
+}
+.alpha-chess-ui .square {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  cursor: pointer;
+}
+.alpha-chess-ui .square.light {
+  background: var(--ac-sq-light);
+  color: rgba(15, 23, 42, 0.7);
+}
+.alpha-chess-ui .square.dark {
+  background: var(--ac-sq-dark);
+  color: rgba(248, 250, 252, 0.85);
+}
+.alpha-chess-ui .square.last-move.light {
+  background: var(--sq-light-last);
+}
+.alpha-chess-ui .square.last-move.dark {
+  background: var(--sq-dark-last);
+}
+.alpha-chess-ui .square.selected::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--sq-select);
+  pointer-events: none;
+}
+.alpha-chess-ui .square .dot {
+  position: absolute;
+  width: 28%;
+  height: 28%;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.34);
+  pointer-events: none;
+  z-index: 1;
+}
+.alpha-chess-ui .square .legal-ring {
+  position: absolute;
+  inset: 6%;
+  border-radius: 50%;
+  border: 4px solid rgba(15, 23, 42, 0.34);
+  pointer-events: none;
+  z-index: 1;
+}
+.alpha-chess-ui .coord-r {
+  position: absolute;
+  top: 3px;
+  left: 4px;
+  font-size: clamp(9px, 1.1vw, 11px);
+  font-weight: 800;
+  opacity: 0.78;
+  pointer-events: none;
+  z-index: 3;
+}
+.alpha-chess-ui .coord-f {
+  position: absolute;
+  bottom: 2px;
+  right: 4px;
+  font-size: clamp(9px, 1.1vw, 11px);
+  font-weight: 800;
+  opacity: 0.78;
+  pointer-events: none;
+  z-index: 3;
+}
+.alpha-chess-ui .piece-wrap {
+  width: 88%;
+  height: 88%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  z-index: 2;
+  filter: contrast(var(--piece-contrast)) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.36));
+}
+.alpha-chess-ui .game-status {
+  text-align: center;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--ac-accent-ui);
+  background: var(--ac-bg-2);
+  border: 1px solid var(--ac-line);
+  border-radius: 12px;
+  padding: 10px 14px;
+  margin: 0;
+}
+.alpha-chess-ui .side-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.alpha-chess-ui .move-list {
+  margin: 0;
+  padding: 8px 10px 8px 30px;
+  max-height: 220px;
+  overflow-y: auto;
+  font-size: 0.88rem;
+  line-height: 1.75;
+  background: var(--ac-bg-2);
+  border-radius: 12px;
+  border: 1px solid var(--ac-line);
+  box-shadow: var(--ac-shadow-inset);
+}
+.alpha-chess-ui .panel-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.alpha-chess-ui .panel-actions .btn {
+  flex: 1;
+}
+.alpha-chess-ui .tabs-bar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.alpha-chess-ui .tab-btn {
+  padding: 9px 14px;
+  border-radius: 999px;
+  background: var(--ac-bg-2);
+  border: 1px solid var(--ac-line);
+  color: var(--ac-muted-soft);
+  font-weight: 700;
+  font-size: 0.85rem;
+  cursor: pointer;
+  box-shadow: var(--ac-shadow-btn);
+}
+.alpha-chess-ui .tab-btn.active {
+  background: linear-gradient(180deg, var(--ac-accent-top), var(--ac-accent-ui));
+  color: var(--ac-accent-ink);
+  border-color: rgba(255, 255, 255, 0.42);
+  box-shadow: var(--ac-shadow-btn-accent);
+}
+.alpha-chess-ui .lesson-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+  gap: 12px;
+}
+.alpha-chess-ui .lesson-card {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 14px 16px;
+  cursor: pointer;
+  text-align: left;
+  color: var(--ac-text);
+  transition: transform 0.12s ease, border-color 0.15s ease;
+}
+.alpha-chess-ui .lesson-card:hover {
+  border-color: var(--ac-accent-ui);
+  transform: translateY(-2px);
+}
+.alpha-chess-ui .lc-num {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--ac-bg-2);
+  border: 1px solid var(--ac-line);
+  color: var(--ac-accent-ui);
+  display: grid;
+  place-items: center;
+  font-weight: 850;
+  font-size: 0.82rem;
+}
+.alpha-chess-ui .lc-title {
+  font-weight: 750;
+  font-size: 0.94rem;
+  color: var(--ac-text);
+}
+.alpha-chess-ui .lc-obj {
+  font-size: 0.8rem;
+  color: var(--ac-muted-soft);
+  line-height: 1.4;
+  margin-top: 3px;
+}
+.alpha-chess-ui .academy-note {
+  margin-top: 14px;
+  font-size: 0.84rem;
+  color: var(--ac-muted-soft);
+  background: var(--ac-bg-2);
+  border: 1px solid var(--ac-line);
+  border-radius: 12px;
+  padding: 12px 14px;
+  line-height: 1.5;
+}
+.alpha-chess-ui .academy-note strong {
+  color: var(--ac-accent-ui);
+}
+.alpha-chess-ui .check-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.alpha-chess-ui .check-card {
+  background: var(--ac-bg-2);
+  border: 1px solid var(--ac-line);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+.alpha-chess-ui .check-q {
+  font-weight: 750;
+  font-size: 0.92rem;
+  color: var(--ac-text);
+}
+.alpha-chess-ui .check-a {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--ac-line);
+  color: var(--ac-accent-ui);
+  font-size: 0.88rem;
+  font-weight: 650;
+}
+.alpha-chess-ui .palette-hero-card {
+  margin-bottom: 18px;
+}
+.alpha-chess-ui .palette-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--ac-line);
+}
+.alpha-chess-ui .palette-card-head h2 {
+  margin: 0;
+  font-size: 1.2rem;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.alpha-chess-ui .palette-card-head h2 svg {
+  color: var(--ac-accent-ui);
+  width: 21px;
+  height: 21px;
+}
+.alpha-chess-ui .palette-card-head p {
+  margin: 4px 0 0;
+  font-size: 0.85rem;
+  color: var(--ac-muted-soft);
+  line-height: 1.45;
+  max-width: 650px;
+}
+.alpha-chess-ui .relief-toggle {
+  display: inline-flex;
+  background: var(--ac-bg-2);
+  border: 1px solid var(--ac-line);
+  border-radius: 12px;
+  padding: 4px;
+  gap: 4px;
+  box-shadow: var(--ac-shadow-inset);
+}
+.alpha-chess-ui .relief-btn {
+  border: 0;
+  background: transparent;
+  color: var(--ac-muted-soft);
+  padding: 7px 12px;
+  border-radius: 9px;
+  font-size: 0.8rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+.alpha-chess-ui .relief-btn.selected {
+  background: var(--ac-accent-ui);
+  color: var(--ac-accent-ink);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+.alpha-chess-ui .preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.alpha-chess-ui .preset-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--ac-line);
+  background: var(--ac-bg-2);
+  color: var(--ac-text);
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: var(--ac-shadow-btn);
+  transition: transform 0.1s ease, border-color 0.15s ease;
+}
+.alpha-chess-ui .preset-btn:hover {
+  border-color: var(--ac-line-strong);
+  transform: translateY(-1px);
+}
+.alpha-chess-ui .preset-btn.selected {
+  border-color: var(--ac-accent-ui);
+  box-shadow: 0 0 0 1px var(--ac-accent-ui), var(--ac-shadow-btn);
+}
+.alpha-chess-ui .preset-dots {
+  display: inline-flex;
+  align-items: center;
+}
+.alpha-chess-ui .preset-dots i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  margin-left: -3px;
+  display: block;
+}
+.alpha-chess-ui .preset-dots i:first-child {
+  margin-left: 0;
+}
+.alpha-chess-ui .palette-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(300px, 0.95fr);
+  gap: 18px;
+  align-items: start;
+}
+.alpha-chess-ui .palette-controls {
+  display: grid;
+  gap: 9px;
+}
+.alpha-chess-ui .color-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 108px;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: var(--ac-bg-2);
+  border: 1px solid var(--ac-line);
+  box-shadow: var(--ac-shadow-inset);
+}
+.alpha-chess-ui .color-row label {
+  font-size: 0.87rem;
+  font-weight: 700;
+  color: var(--ac-text);
+  line-height: 1.25;
+}
+.alpha-chess-ui .color-row small {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 450;
+  color: var(--ac-muted-soft);
+  margin-top: 2px;
+}
+.alpha-chess-ui .color-row input[type="color"] {
+  width: 44px;
+  height: 40px;
+  padding: 3px;
+  background: var(--ac-bg);
+  border: 1px solid var(--ac-line-strong);
+  border-radius: 10px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.alpha-chess-ui .color-row input[type="color"]::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.alpha-chess-ui .color-row input[type="color"]::-webkit-color-swatch {
+  border: 0;
+  border-radius: 6px;
+}
+.alpha-chess-ui .color-row input[type="text"] {
+  width: 108px;
+  padding: 9px 10px;
+  font: 700 0.82rem ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-transform: uppercase;
+  text-align: center;
+  background: var(--ac-bg);
+  border-radius: 10px;
+  box-shadow: none;
+}
+.alpha-chess-ui .mini-preview-shell {
+  border-radius: 16px;
+  background: var(--ac-bg);
+  border: 1px solid var(--ac-line);
+  padding: 15px;
+  box-shadow: var(--ac-shadow-inset);
+}
+.alpha-chess-ui .mini-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 11px;
+}
+.alpha-chess-ui .mini-brand {
+  font-weight: 850;
+  font-size: 1.05rem;
+  color: var(--ac-text);
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+}
+.alpha-chess-ui .mini-brand span {
+  font-family: Georgia, serif;
+  font-style: italic;
+  color: var(--ac-accent-ui);
+  font-size: 1.35rem;
+}
+.alpha-chess-ui .mini-user {
+  font-size: 0.7rem;
+  color: var(--ac-muted);
+  background: var(--ac-bg-2);
+  border: 1px solid var(--ac-line);
+  border-radius: 999px;
+  padding: 4px 9px;
+  font-weight: 700;
+}
+.alpha-chess-ui .mini-title {
+  font-size: 1.25rem;
+  font-weight: 850;
+  margin: 0 0 2px;
+  color: var(--ac-text);
+}
+.alpha-chess-ui .mini-sub {
+  font-size: 0.76rem;
+  color: var(--ac-muted);
+  margin: 0 0 11px;
+  opacity: 0.92;
+}
+.alpha-chess-ui .mini-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+  margin-bottom: 9px;
+}
+.alpha-chess-ui .mini-stat, .alpha-chess-ui .mini-card, .alpha-chess-ui .mini-join {
+  background: linear-gradient(180deg, var(--ac-card-top), var(--ac-card));
+  border: 1px solid var(--ac-line);
+  border-radius: 12px;
+  box-shadow: 0 4px 0 var(--ac-card-lip), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+body.alpha-chess-ui[data-relief="flat"] .mini-stat, body.alpha-chess-ui[data-relief="flat"] .mini-card, body.alpha-chess-ui[data-relief="flat"] .mini-join {
+  background: var(--ac-card);
+  box-shadow: none;
+}
+.alpha-chess-ui .mini-stat {
+  padding: 7px 6px;
+}
+.alpha-chess-ui .mini-stat small {
+  display: block;
+  font-size: 0.62rem;
+  color: var(--ac-muted);
+  opacity: 0.9;
+}
+.alpha-chess-ui .mini-stat b {
+  font-size: 0.98rem;
+  color: var(--ac-text);
+}
+.alpha-chess-ui .mini-cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 9px;
+}
+.alpha-chess-ui .mini-card {
+  padding: 10px;
+}
+.alpha-chess-ui .mini-card strong {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--ac-text);
+  margin-bottom: 2px;
+}
+.alpha-chess-ui .mini-card span {
+  display: block;
+  font-size: 0.66rem;
+  color: var(--ac-muted);
+  line-height: 1.3;
+  opacity: 0.92;
+}
+.alpha-chess-ui .mini-card .mini-ico {
+  color: var(--ac-accent-ui);
+  margin-bottom: 4px;
+  display: flex;
+}
+.alpha-chess-ui .mini-card .mini-ico svg {
+  width: 15px;
+  height: 15px;
+}
+.alpha-chess-ui .mini-join {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 11px;
+}
+.alpha-chess-ui .mini-join span {
+  font-size: 0.72rem;
+  color: var(--ac-muted);
+  font-weight: 600;
+}
+.alpha-chess-ui .mini-cta {
+  background: linear-gradient(180deg, var(--ac-accent-top), var(--ac-accent-ui));
+  color: var(--ac-accent-ink);
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  border-radius: 9px;
+  padding: 6px 12px;
+  font-size: 0.72rem;
+  font-weight: 850;
+  box-shadow: 0 3px 0 var(--ac-accent-lip);
+  white-space: nowrap;
+}
+.alpha-chess-ui .swatch-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px 12px;
+  margin-top: 12px;
+}
+.alpha-chess-ui .swatch-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 600 0.7rem ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--ac-muted-soft);
+}
+.alpha-chess-ui .swatch-chip {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  flex-shrink: 0;
+}
+.alpha-chess-ui .contrast-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.alpha-chess-ui .wcag-pill {
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: var(--ac-bg-2);
+  border: 1px solid var(--ac-line);
+  color: var(--ac-text);
+}
+.alpha-chess-ui .wcag-pill.good {
+  border-color: rgba(52, 211, 153, 0.55);
+}
+.alpha-chess-ui .wcag-pill.warn {
+  border-color: rgba(251, 191, 36, 0.65);
+}
+.alpha-chess-ui .wcag-pill.bad {
+  border-color: rgba(248, 113, 113, 0.7);
+}
+.alpha-chess-ui .palette-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 14px;
+}
+.alpha-chess-ui .palette-code {
+  margin-top: 12px;
+  background: var(--ac-bg-2);
+  border: 1px solid var(--ac-line);
+  border-radius: 12px;
+  padding: 11px 13px;
+  font: 600 0.74rem/1.48 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--ac-text-soft);
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 160px;
+  overflow: auto;
+  box-shadow: var(--ac-shadow-inset);
+}
+.alpha-chess-ui .palette-note {
+  margin: 10px 0 0;
+  font-size: 0.78rem;
+  color: var(--ac-muted-soft);
+  line-height: 1.45;
+}
+.alpha-chess-ui .settings-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.alpha-chess-ui .theme-swatches {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.alpha-chess-ui .swatch-btn {
+  justify-content: flex-start;
+  padding: 9px 10px;
+  font-size: 0.8rem;
+}
+.alpha-chess-ui .swatch-preview {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  overflow: hidden;
+  flex-shrink: 0;
+  border: 1px solid rgba(15, 23, 42, 0.45);
+}
+.alpha-chess-ui .swatch-preview span {
+  display: block;
+}
+.alpha-chess-ui .toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--ac-line);
+  gap: 12px;
+}
+.alpha-chess-ui .toggle-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 2px;
+}
+.alpha-chess-ui .toggle-row span {
+  font-size: 0.87rem;
+  font-weight: 700;
+  color: var(--ac-text);
+}
+.alpha-chess-ui .toggle-row small {
+  display: block;
+  font-size: 0.73rem;
+  color: var(--ac-muted-soft);
+  font-weight: 450;
+  margin-top: 2px;
+}
+.alpha-chess-ui .switch {
+  position: relative;
+  width: 46px;
+  height: 26px;
+  flex-shrink: 0;
+}
+.alpha-chess-ui .switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+.alpha-chess-ui .slider {
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+  background: var(--ac-bg-2);
+  border: 1px solid var(--ac-line-strong);
+  border-radius: 99px;
+  transition: 0.2s;
+  box-shadow: var(--ac-shadow-inset);
+}
+.alpha-chess-ui .slider::before {
+  content: "";
+  position: absolute;
+  height: 18px;
+  width: 18px;
+  left: 3px;
+  top: 3px;
+  background: var(--ac-text);
+  border-radius: 50%;
+  transition: 0.2s;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4);
+}
+.alpha-chess-ui .switch input:checked + .slider {
+  background: var(--ac-accent-ui);
+  border-color: rgba(255, 255, 255, 0.4);
+}
+.alpha-chess-ui .switch input:checked + .slider::before {
+  transform: translateX(20px);
+  background: var(--ac-accent-ink);
+}
+.alpha-chess-ui .settings-note {
+  font-size: 0.83rem;
+  color: var(--ac-muted-soft);
+  line-height: 1.5;
+  margin: 0 0 14px;
+}
+.alpha-chess-ui .mobile-bottom-nav {
+  display: none;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 65;
+  background: var(--ac-bg-2);
+  border-top: 1px solid var(--ac-line);
+  padding: 6px 8px calc(8px + env(safe-area-inset-bottom, 0px));
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.45);
+}
+.alpha-chess-ui .mb-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--ac-muted-soft);
+  border-radius: 11px;
+  padding: 7px 2px;
+  font-size: 0.64rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.alpha-chess-ui .mb-btn svg {
+  width: 18px;
+  height: 18px;
+}
+.alpha-chess-ui .mb-btn.active {
+  background: var(--ac-card);
+  border-color: var(--ac-line-strong);
+  color: var(--ac-accent-ui);
+}
+.alpha-chess-ui .toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--ac-bg-2);
+  color: var(--ac-text);
+  border: 1px solid var(--ac-accent-ui);
+  border-radius: 13px;
+  padding: 11px 18px;
+  z-index: 150;
+  font-weight: 700;
+  font-size: 0.88rem;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6);
+  max-width: 92vw;
+  text-align: center;
+}
+@media (max-width: 1080px) {
+  .alpha-chess-ui .settings-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .alpha-chess-ui .palette-layout {
+    grid-template-columns: 1fr;
+  }
+  .alpha-chess-ui .quick-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .alpha-chess-ui .stats-strip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 900px) {
+  .alpha-chess-ui #mobile-menu-btn {
+    display: inline-flex;
+  }
+  .alpha-chess-ui .app-shell {
+    flex-direction: column;
+  }
+  .alpha-chess-ui .nav-sidebar {
+    position: fixed;
+    left: -275px;
+    top: var(--ac-topbar-h);
+    bottom: 0;
+    height: auto;
+    z-index: 120;
+    transition: left 0.2s ease;
+    box-shadow: 16px 0 42px rgba(0, 0, 0, 0.72);
+  }
+  .alpha-chess-ui .nav-sidebar.open {
+    left: 0;
+  }
+  .alpha-chess-ui .mobile-bottom-nav {
+    display: grid;
+  }
+  .alpha-chess-ui main.main-area {
+    padding: 18px 14px 92px;
+  }
+  .alpha-chess-ui .game-layout {
+    grid-template-columns: 1fr;
+  }
+  .alpha-chess-ui .toast {
+    bottom: 84px;
+  }
+}
+@media (max-width: 680px) {
+  .alpha-chess-ui .preview-pill {
+    display: none;
+  }
+  .alpha-chess-ui .setup-grid, .alpha-chess-ui .settings-grid {
+    grid-template-columns: 1fr;
+  }
+  .alpha-chess-ui .quick-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 11px;
+  }
+  .alpha-chess-ui .quick-card {
+    padding: 15px;
+  }
+  .alpha-chess-ui .stats-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+  .alpha-chess-ui .stats-strip .stat-card:last-child {
+    grid-column: 1 / -1;
+  }
+  .alpha-chess-ui .color-row {
+    grid-template-columns: minmax(0, 1fr) auto 94px;
+    gap: 8px;
+    padding: 9px 10px;
+  }
+  .alpha-chess-ui .color-row input[type="text"] {
+    width: 94px;
+    font-size: 0.78rem;
+    padding: 8px 6px;
+  }
+  .alpha-chess-ui .join-row {
+    min-width: 0;
+    width: 100%;
+    max-width: none;
+  }
+  .alpha-chess-ui .mini-stats {
+    gap: 5px;
+  }
+  .alpha-chess-ui .mini-stat {
+    padding: 6px 4px;
+  }
+}
+.alpha-chess-ui .analysis-layout {
+  display:grid;
+  grid-template-columns:minmax(320px,1.2fr) minmax(290px,.8fr);
+  gap:16px;
+  align-items:start;
+}
+.alpha-chess-ui .analysis-board-card {
+  min-width:0;
+}
+.alpha-chess-ui .anl-player {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  margin-bottom:12px;
+  font-weight:700;
+}
+.alpha-chess-ui .engine-badge {
+  border:1px solid var(--ac-line);
+  background:var(--ac-bg-2);
+  border-radius:20px;
+  padding:5px 9px;
+  color:var(--ac-accent-ui);
+  font-size:11px;
+}
+.alpha-chess-ui .anl-board {
+  width:min(100%,620px);
+  aspect-ratio:1;
+  margin:auto;
+  display:grid;
+  grid-template-columns:repeat(8,1fr);
+  border:5px solid var(--ac-line);
+  border-radius:9px;
+  overflow:hidden;
+  box-shadow:var(--ac-relief-shadow,0 7px 0 #090b0d);
+}
+.alpha-chess-ui .anl-square {
+  position:relative;
+  display:grid;
+  place-items:center;
+  padding:0;
+  border:0;
+  aspect-ratio:1;
+  cursor:pointer;
+}
+.alpha-chess-ui .anl-square.light {
+  background:#eee5d1;
+}
+.alpha-chess-ui .anl-square.dark {
+  background:#78927b;
+}
+.alpha-chess-ui .anl-square.selected {
+  box-shadow:inset 0 0 0 4px #ffc14f;
+}
+.alpha-chess-ui .anl-piece {
+  font-family:"DejaVu Sans","Segoe UI Symbol",serif;
+  font-size:clamp(22px,5.5vw,54px);
+  line-height:1;
+  user-select:none;
+}
+.alpha-chess-ui .white-piece {
+  color:#fffdf4;
+  text-shadow:0 1px 2px #161616,1px 2px 2px #151515;
+}
+.alpha-chess-ui .black-piece {
+  color:#15191f;
+  text-shadow:0 1px 0 #f4f4f4;
+}
+.alpha-chess-ui .anl-controls {
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  gap:6px;
+  margin:12px 0;
+  flex-wrap:wrap;
+}
+.alpha-chess-ui .anl-controls .btn {
+  padding:7px 10px;
+}
+.alpha-chess-ui .anl-controls span {
+  min-width:52px;
+  text-align:center;
+  font-size:12px;
+  color:var(--ac-muted);
+}
+.alpha-chess-ui .anl-controls button:disabled {
+  opacity:.45;
+  cursor:not-allowed;
+}
+.alpha-chess-ui .anl-moves {
+  display:flex;
+  flex-wrap:wrap;
+  gap:4px 7px;
+  min-height:30px;
+  padding:9px;
+  background:var(--ac-bg-2);
+  border:1px solid var(--ac-line);
+  border-radius:9px;
+}
+.alpha-chess-ui .anl-number {
+  color:var(--ac-muted);
+  font-size:12px;
+  padding:4px 0;
+}
+.alpha-chess-ui .anl-move {
+  border:1px solid transparent;
+  background:transparent;
+  color:var(--ac-text);
+  border-radius:6px;
+  padding:4px 7px;
+  cursor:pointer;
+}
+.alpha-chess-ui .anl-move.current {
+  border-color:var(--ac-accent-ui);
+  background:color-mix(in srgb,var(--ac-accent-ui) 18%,transparent);
+}
+.alpha-chess-ui .anl-side {
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+}
+.alpha-chess-ui .engine-heading {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  padding:10px;
+  background:var(--ac-bg-2);
+  border:1px solid var(--ac-line);
+  border-radius:10px;
+}
+.alpha-chess-ui .engine-heading small {
+  display:block;
+  color:var(--ac-muted);
+  font-size:10px;
+}
+.alpha-chess-ui .engine-heading strong {
+  display:block;
+  font-size:25px;
+}
+.alpha-chess-ui .engine-heading>span {
+  color:var(--ac-muted);
+  font-size:10px;
+}
+.alpha-chess-ui .anl-engine-row {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:8px;
+  font-size:12px;
+}
+.alpha-chess-ui .anl-engine-row select {
+  margin-left:5px;
+  background:var(--ac-bg-2);
+  color:var(--ac-text);
+  border:1px solid var(--ac-line);
+  padding:6px;
+  border-radius:7px;
+}
+.alpha-chess-ui .anl-status {
+  font-size:12px;
+  color:var(--ac-muted);
+  min-height:18px;
+}
+.alpha-chess-ui .anl-status.error {
+  color:#ff9b9b;
+}
+.alpha-chess-ui .anl-status.ready {
+  color:#60d9ab;
+}
+.alpha-chess-ui .best-move {
+  font-size:13px;
+  font-weight:700;
+  color:var(--ac-accent-ui);
+  min-height:19px;
+}
+.alpha-chess-ui .coach-box {
+  border:1px solid var(--ac-line);
+  border-radius:11px;
+  background:var(--ac-bg-2);
+  padding:12px;
+}
+.alpha-chess-ui .coach-title {
+  font-weight:800;
+  color:var(--ac-accent-ui);
+}
+.alpha-chess-ui .coach-box p, .alpha-chess-ui .coach-comment {
+  font-size:12px;
+  color:var(--ac-muted);
+  line-height:1.5;
+}
+.alpha-chess-ui .coach-comment {
+  margin-top:8px;
+  color:var(--ac-text);
+}
+.alpha-chess-ui #anl-coach-label {
+  display:block;
+  margin-top:8px;
+}
+.alpha-chess-ui .anl-import {
+  margin-top:16px;
+}
+.alpha-chess-ui .anl-import h2 {
+  font-size:17px;
+  margin:0;
+}
+.alpha-chess-ui .anl-import p {
+  font-size:12px;
+  color:var(--ac-muted);
+}
+.alpha-chess-ui .anl-import textarea, .alpha-chess-ui .anl-import input[type=text] {
+  width:100%;
+  background:var(--ac-bg-2);
+  color:var(--ac-text);
+  border:1px solid var(--ac-line);
+  border-radius:8px;
+  padding:10px;
+  font:inherit;
+}
+.alpha-chess-ui .anl-import-actions {
+  display:flex;
+  gap:8px;
+  align-items:center;
+  margin-top:8px;
+}
+.alpha-chess-ui .anl-import-actions input[type=file] {
+  min-width:0;
+  max-width:55%;
+  font-size:11px;
+}
+.alpha-chess-ui .anl-import-actions input[type=text] {
+  flex:1;
+  min-width:0;
+}
+.alpha-chess-ui .anl-import-actions .btn {
+  white-space:nowrap;
+}
+.alpha-chess-ui .mb-analysis-icon {
+  font-size:20px;
+  line-height:1;
+}
+@media(max-width:850px) {
+  .alpha-chess-ui .analysis-layout {
+    grid-template-columns:1fr;
+  }
+  .alpha-chess-ui .anl-side {
+    order:2;
+  }
+  .alpha-chess-ui .anl-board-card {
+    order:1;
+  }
+}
+@media(max-width:560px) {
+  .alpha-chess-ui .anl-import-actions {
+    flex-wrap:wrap;
+  }
+  .alpha-chess-ui .anl-import-actions input[type=file] {
+    max-width:100%;
+    width:100%;
+  }
+  .alpha-chess-ui .anl-import-actions input[type=text] {
+    flex-basis:100%;
+  }
+  .alpha-chess-ui .anl-import-actions .btn {
+    width:100%;
+  }
+  .alpha-chess-ui .anl-controls {
+    gap:4px;
+  }
+  .alpha-chess-ui .anl-controls .btn {
+    padding:6px 7px;
+  }
+  .alpha-chess-ui .engine-heading strong {
+    font-size:22px;
+  }
+}
+.alpha-chess-ui .anl-piece {
+  display:block;
+  width:82%;
+  height:82%;
+  pointer-events:none;
+}
+.alpha-chess-ui .anl-piece svg {
+  display:block;
+  width:100%;
+  height:100%;
+}
+.alpha-chess-ui .analysis-review {
+  display:grid;
+  grid-template-columns:minmax(0,1.6fr) minmax(370px,.92fr);
+  gap:18px;
+  align-items:start;
+  width:100%;
+  max-width:1420px;
+  margin:0 auto;
+  background:#252523;
+  border:1px solid #383835;
+  border-radius:10px;
+  padding:12px;
+  color:#f4f4f1;
+}
+.alpha-chess-ui .review-board-column {
+  min-width:0;
+  display:flex;
+  flex-direction:column;
+}
+.alpha-chess-ui .review-player {
+  height:43px;
+  display:flex;
+  align-items:center;
+  gap:9px;
+  color:#f2f2ef;
+  font-weight:750;
+}
+.alpha-chess-ui .review-player small {
+  display:block;
+  color:#a8a8a2;
+  font-weight:500;
+  font-size:10px;
+}
+.alpha-chess-ui .review-avatar {
+  width:31px;
+  height:31px;
+  border-radius:7px;
+  background:#ddd;
+  color:#30302d;
+  display:grid;
+  place-items:center;
+  font-weight:900;
+}
+.alpha-chess-ui .review-clock {
+  margin-left:auto;
+  font-size:19px;
+  font-variant-numeric:tabular-nums;
+  color:#f4f4f1;
+}
+.alpha-chess-ui .anl-board {
+  width:100%;
+  max-width:760px;
+  aspect-ratio:1;
+  margin:0 auto;
+  border:2px solid #46505e;
+  border-radius:2px;
+  overflow:hidden;
+  display:grid;
+  grid-template-columns:repeat(8,1fr);
+  box-shadow:none;
+}
+.alpha-chess-ui .anl-square {
+  aspect-ratio:1;
+  min-width:0;
+  position:relative;
+}
+.alpha-chess-ui .anl-square.light {
+  background:#aeb9c8;
+}
+.alpha-chess-ui .anl-square.dark {
+  background:#596679;
+}
+.alpha-chess-ui .anl-square.selected {
+  box-shadow:inset 0 0 0 4px #82bd56;
+}
+.alpha-chess-ui .anl-piece {
+  display:block;
+  width:91%;
+  height:91%;
+  pointer-events:none;
+}
+.alpha-chess-ui .anl-piece svg {
+  filter:drop-shadow(0 1px 1px #05060988);
+}
+.alpha-chess-ui .review-board-controls {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  margin-top:8px;
+}
+.alpha-chess-ui .review-icon-btn {
+  border:1px solid #393936;
+  background:#302f2d;
+  color:#ededeb;
+  border-radius:8px;
+  min-width:45px;
+  height:40px;
+  font-size:23px;
+  line-height:1;
+  cursor:pointer;
+  box-shadow:0 3px 0 #151513;
+}
+.alpha-chess-ui .review-icon-btn:hover {
+  background:#41403d;
+}
+.alpha-chess-ui .review-counter {
+  display:none;
+}
+.alpha-chess-ui .review-panel {
+  background:#20201e;
+  border:1px solid #343431;
+  border-radius:10px;
+  min-width:0;
+  padding:8px 10px 12px;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  max-height:calc(100vh - 30px);
+  overflow-y:auto;
+}
+.alpha-chess-ui .review-topbar {
+  height:38px;
+  display:grid;
+  grid-template-columns:34px 32px 1fr 30px 30px;
+  align-items:center;
+  gap:4px;
+  border-bottom:1px solid #333330;
+}
+.alpha-chess-ui .review-topbar button {
+  border:0;
+  background:none;
+  color:#f4f4f1;
+  font-size:22px;
+  cursor:pointer;
+}
+.alpha-chess-ui .review-topbar strong {
+  text-align:center;
+  font-size:13px;
+  letter-spacing:.2px;
+}
+.alpha-chess-ui .review-heart {
+  color:#f07088!important;
+}
+.alpha-chess-ui .engine-orb {
+  display:inline-grid;
+  place-items:center;
+  background:#76bb52;
+  color:#183018;
+  width:19px;
+  height:19px;
+  border-radius:50%;
+  font-size:11px;
+  margin-right:4px;
+}
+.alpha-chess-ui .coach-summary {
+  display:grid;
+  grid-template-columns:68px 1fr;
+  align-items:center;
+  gap:8px;
+  background:#f5f5f1;
+  color:#20201e;
+  border-radius:10px;
+  padding:9px 8px;
+  min-height:88px;
+}
+.alpha-chess-ui .coach-avatar {
+  width:62px;
+  height:72px;
+  display:grid;
+  place-items:center;
+  overflow:hidden;
+}
+.alpha-chess-ui .coach-avatar svg {
+  width:60px;
+  height:68px;
+  fill:#c69b87;
+  stroke:#4a403d;
+  stroke-width:2;
+}
+.alpha-chess-ui .coach-avatar svg path {
+  fill:#686d73;
+  stroke:#44484d;
+}
+.alpha-chess-ui .coach-copy {
+  min-width:0;
+}
+.alpha-chess-ui .coach-rating {
+  display:flex;
+  align-items:center;
+  gap:5px;
+  font-size:11px;
+  color:#20201e;
+}
+.alpha-chess-ui .coach-rating>span:first-child {
+  display:grid;
+  place-items:center;
+  background:#79b754;
+  color:white;
+  width:20px;
+  height:20px;
+  border-radius:50%;
+}
+.alpha-chess-ui .coach-rating b {
+  font-size:11px;
+}
+.alpha-chess-ui .coach-mate {
+  margin-left:auto;
+  background:#252523;
+  color:white;
+  border-radius:4px;
+  padding:3px 8px;
+  font-weight:800;
+}
+.alpha-chess-ui .coach-copy p {
+  margin:4px 0 0;
+  font-size:11px;
+  line-height:1.35;
+  color:#333;
+}
+.alpha-chess-ui .review-next {
+  height:35px;
+  border:1px solid #5ca73e;
+  border-radius:6px;
+  background:linear-gradient(#85c75a,#519a35);
+  color:white;
+  font-weight:800;
+  cursor:pointer;
+  box-shadow:0 2px 0 #315e25;
+}
+.alpha-chess-ui .review-next span {
+  font-size:16px;
+  margin-right:7px;
+}
+.alpha-chess-ui .review-engine-status {
+  min-height:15px;
+  font-size:10px;
+  color:#aaa;
+}
+.alpha-chess-ui .review-moves-head {
+  display:flex;
+  justify-content:space-between;
+  color:#aeb0aa;
+  font-size:10px;
+  border-bottom:1px solid #343430;
+  padding:0 3px 4px;
+}
+.alpha-chess-ui .review-move-list {
+  display:grid;
+  grid-template-columns:31px 1fr 1fr;
+  gap:2px 5px;
+  max-height:145px;
+  overflow-y:auto;
+  background:transparent;
+  border:0;
+  padding:0 3px;
+}
+.alpha-chess-ui .review-move-list .anl-number {
+  color:#aaa;
+  font-size:11px;
+}
+.alpha-chess-ui .review-move-list .anl-move {
+  text-align:left;
+  border-radius:4px;
+  padding:3px 5px;
+  color:#ddd;
+  font-size:11px;
+}
+.alpha-chess-ui .review-move-list .anl-move.current {
+  background:#54544d;
+  border-color:#8abd59;
+  color:white;
+}
+.alpha-chess-ui .review-links {
+  display:grid;
+  gap:3px;
+  margin-top:2px;
+}
+.alpha-chess-ui .review-link {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  width:100%;
+  height:34px;
+  text-align:left;
+  border:0;
+  border-radius:5px;
+  background:#292927;
+  color:#e8e8e5;
+  padding:0 9px;
+  font-size:11px;
+  font-weight:700;
+}
+.alpha-chess-ui .review-link span {
+  font-size:16px;
+  color:#d4a74b;
+}
+.alpha-chess-ui .review-link b {
+  margin-left:auto;
+  font-size:15px;
+}
+.alpha-chess-ui .review-link.locked {
+  color:#aaa;
+}
+.alpha-chess-ui .review-action-row {
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:6px;
+}
+.alpha-chess-ui .review-action {
+  height:34px;
+  border:1px solid #383835;
+  border-radius:6px;
+  background:#302f2d;
+  color:#e6e6e2;
+  font-size:10px;
+  font-weight:750;
+}
+.alpha-chess-ui .review-eval-chart {
+  height:62px;
+  position:relative;
+  overflow:hidden;
+  background:#4a4846;
+  border:1px solid #575653;
+  border-radius:4px;
+  margin-top:2px;
+}
+.alpha-chess-ui .review-eval-chart:before {
+  content:"";
+  position:absolute;
+  inset:50% 0 0;
+  background:#eee;
+}
+.alpha-chess-ui .review-eval-chart:after {
+  content:"";
+  position:absolute;
+  left:2%;
+  right:2%;
+  top:34%;
+  height:38%;
+  background:linear-gradient(155deg,transparent 0 13%,#f8f8f5 14% 23%,transparent 24% 35%,#f8f8f5 36% 52%,transparent 53% 59%,#f8f8f5 60% 78%,transparent 79%);
+  clip-path:polygon(0 40%,15% 30%,29% 45%,42% 23%,53% 34%,67% 20%,80% 34%,91% 88%,100% 92%,100% 100%,0 100%);
+}
+.alpha-chess-ui .chart-zero {
+  position:absolute;
+  top:50%;
+  left:0;
+  right:0;
+  border-top:1px solid #aaa;
+  z-index:1;
+}
+.alpha-chess-ui .chart-point {
+  position:absolute;
+  z-index:2;
+  width:6px;
+  height:6px;
+  border-radius:50%;
+  background:#52a9dd;
+  top:48%;
+}
+.alpha-chess-ui .p1 {
+  left:3%;
+}
+.alpha-chess-ui .p2 {
+  left:31%;
+  top:42%;
+  background:#d58d67;
+}
+.alpha-chess-ui .p3 {
+  left:73%;
+  top:46%;
+  background:#49c5a0;
+}
+.alpha-chess-ui .p4 {
+  right:6%;
+  top:45%;
+  background:#a681d1;
+}
+.alpha-chess-ui .review-bottom-controls {
+  display:flex;
+  justify-content:space-between;
+  gap:6px;
+}
+.alpha-chess-ui .review-bottom-controls .review-icon-btn {
+  flex:1;
+  height:37px;
+  min-width:0;
+  font-size:20px;
+}
+.alpha-chess-ui .review-footer {
+  display:flex;
+  justify-content:center;
+  gap:28px;
+  border-top:1px solid #373734;
+  padding-top:8px;
+}
+.alpha-chess-ui .review-footer button {
+  border:0;
+  background:none;
+  color:#c9c9c4;
+  font-size:10px;
+}
+.alpha-chess-ui .engine-details {
+  border-top:1px solid #3a3a36;
+  padding-top:7px;
+  color:#ddd;
+  font-size:11px;
+}
+.alpha-chess-ui .engine-details summary {
+  cursor:pointer;
+  font-weight:700;
+}
+.alpha-chess-ui .engine-details p {
+  font-size:10px;
+  color:#a7a7a0;
+}
+.alpha-chess-ui .engine-details .anl-engine-row {
+  margin-top:8px;
+}
+.alpha-chess-ui .anl-import {
+  margin-top:14px;
+}
+@media(max-width:900px) {
+  .alpha-chess-ui .analysis-review {
+    grid-template-columns:minmax(0,1.35fr) minmax(300px,.9fr);
+    gap:10px;
+    padding:7px;
+  }
+  .alpha-chess-ui .review-panel {
+    max-height:calc(100vh - 15px);
+  }
+  .alpha-chess-ui .review-icon-btn {
+    min-width:37px;
+  }
+}
+@media(max-width:680px) {
+  .alpha-chess-ui .analysis-review {
+    grid-template-columns:1fr;
+    padding:0;
+    border:0;
+    background:transparent;
+  }
+  .alpha-chess-ui .review-board-column {
+    order:1;
+  }
+  .alpha-chess-ui .review-panel {
+    order:2;
+    max-height:none;
+  }
+  .alpha-chess-ui .review-board-controls {
+    gap:5px;
+  }
+  .alpha-chess-ui .review-player {
+    height:36px;
+  }
+  .alpha-chess-ui .review-panel {
+    padding:8px;
+  }
+  .alpha-chess-ui .coach-summary {
+    grid-template-columns:58px 1fr;
+  }
+  .alpha-chess-ui .coach-avatar {
+    width:52px;
+  }
+  .alpha-chess-ui .coach-avatar svg {
+    width:52px;
+  }
+  .alpha-chess-ui .review-move-list {
+    max-height:180px;
+  }
+}
+.alpha-chess-ui .anl-coord-r, .alpha-chess-ui .anl-coord-f {
+  position:absolute;
+  z-index:2;
+  font:700 clamp(7px,1vw,11px)/1 system-ui;
+  color:#263141;
+  opacity:.85;
+}
+.alpha-chess-ui .anl-coord-r {
+  top:3px;
+  left:4px;
+}
+.alpha-chess-ui .anl-coord-f {
+  right:4px;
+  bottom:3px;
+}
+.alpha-chess-ui .review-eval-chart:after {
+  display:none;
+}
+.alpha-chess-ui .chart-empty-label {
+  position:absolute;
+  inset:0;
+  z-index:2;
+  display:grid;
+  place-items:center;
+  text-align:center;
+  padding:8px;
+  color:#d2d2cc;
+  font-size:10px;
+}
+.alpha-chess-ui .review-eval-chart {
+  position:relative;
+}
+.alpha-chess-ui .review-eval-chart svg {
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  z-index:3;
+  overflow:visible;
+}
+.alpha-chess-ui .review-eval-chart svg path {
+  fill:none;
+  stroke:#f4f4ef;
+  stroke-width:2;
+  vector-effect:non-scaling-stroke;
+}
+.alpha-chess-ui .review-analyze-all {
+  font-size:10px;
+  height:30px;
+  min-height:30px;
+}
+.alpha-chess-ui .review-analyze-all:disabled {
+  opacity:.55;
+  cursor:wait;
+}
+.alpha-chess-ui .chart-empty-label[hidden] {
+  display:none;
+}
+.alpha-chess-ui .coach-avatar {
+  width:76px;
+  height:88px;
+  display:flex;
+  align-items:flex-end;
+  justify-content:center;
+  overflow:hidden;
+}
+.alpha-chess-ui .coach-portrait {
+  display:block;
+  width:76px;
+  height:88px;
+  object-fit:contain;
+  object-position:center bottom;
+  filter:drop-shadow(0 3px 4px #0004);
+}
+.alpha-chess-ui .coach-summary {
+  grid-template-columns:78px 1fr;
+  min-height:100px;
+}
+@media(max-width:680px) {
+  .alpha-chess-ui .coach-avatar {
+    width:66px;
+    height:82px;
+  }
+  .alpha-chess-ui .coach-portrait {
+    width:66px;
+    height:82px;
+  }
+  .alpha-chess-ui .coach-summary {
+    grid-template-columns:68px 1fr;
+  }
+}
+.alpha-chess-ui .review-board-with-eval {
+  display:grid;
+  grid-template-columns:26px minmax(0,1fr);
+  gap:7px;
+  align-items:stretch;
+  width:100%;
+  max-width:790px;
+  margin:0 auto;
+}
+.alpha-chess-ui .review-board-with-eval .anl-board {
+  width:100%;
+  max-width:none;
+}
+.alpha-chess-ui .anl-evalbar {
+  position:relative;
+  min-height:100%;
+  background:#151719;
+  border:1px solid #5a5b59;
+  border-radius:3px;
+  overflow:hidden;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+.alpha-chess-ui .anl-evalbar>div {
+  position:absolute;
+  left:0;
+  right:0;
+  bottom:0;
+  height:50%;
+  background:linear-gradient(#f7f7f2,#d6d7d5);
+  transition:height .35s ease;
+}
+.alpha-chess-ui .anl-evalbar span {
+  position:relative;
+  z-index:1;
+  writing-mode:vertical-rl;
+  transform:rotate(180deg);
+  font-size:10px;
+  font-weight:800;
+  color:#79b955;
+  text-shadow:0 1px 2px #111;
+  background:#161616b0;
+  border-radius:3px;
+  padding:3px;
+}
+.alpha-chess-ui .review-suggestions {
+  background:#2a2a27;
+  border:1px solid #3a3a36;
+  border-radius:7px;
+  padding:8px 10px;
+}
+.alpha-chess-ui .review-suggestions>strong {
+  display:block;
+  color:#d8d8d2;
+  font-size:11px;
+  margin-bottom:4px;
+}
+.alpha-chess-ui .review-suggestions ol {
+  margin:0;
+  padding-left:23px;
+  display:grid;
+  gap:3px;
+}
+.alpha-chess-ui .review-suggestions li {
+  font-size:11px;
+  color:#dadad5;
+  display:flex;
+  justify-content:space-between;
+  gap:10px;
+}
+.alpha-chess-ui .review-suggestions li span {
+  color:#9acb79;
+  font-variant-numeric:tabular-nums;
+}
+.alpha-chess-ui .review-suggestions li b {
+  color:#f5f5ee;
+}
+.alpha-chess-ui .review-topbar .review-heart {
+  font-size:25px;
+}
+.alpha-chess-ui .review-suggestions:empty {
+  display:none;
+}
+@media(max-width:680px) {
+  .alpha-chess-ui .review-board-with-eval {
+    grid-template-columns:22px minmax(0,1fr);
+    gap:5px;
+  }
+  .alpha-chess-ui .anl-evalbar span {
+    font-size:9px;
+  }
+}
+.alpha-chess-ui .review-search {
+  width:100%;
+  border:1px solid #4a4a45;
+  border-radius:6px;
+  background:#161614;
+  color:#f5f5f1;
+  padding:8px 10px;
+  font:inherit;
+  font-size:12px;
+}
+.alpha-chess-ui .review-search[hidden], .alpha-chess-ui .review-info[hidden] {
+  display:none;
+}
+.alpha-chess-ui .review-info {
+  padding:9px 10px;
+  border:1px solid #4a4a44;
+  border-radius:7px;
+  background:#282824;
+  color:#e9e9e4;
+  font-size:11px;
+}
+.alpha-chess-ui .review-info strong {
+  display:block;
+  color:#a7d17f;
+  font-size:12px;
+  margin-bottom:5px;
+}
+.alpha-chess-ui .review-info ul {
+  margin:0;
+  padding-left:18px;
+  display:grid;
+  gap:4px;
+}
+.alpha-chess-ui .review-info-close {
+  margin-top:8px;
+  border:1px solid #4a4a44;
+  border-radius:5px;
+  background:#343430;
+  color:#eee;
+  padding:5px 9px;
+  font-size:10px;
+}
+.alpha-chess-ui .review-heart.is-favorite {
+  color:#ff6d8d!important;
+}
+.alpha-chess-ui .review-link {
+  cursor:pointer;
+}
+.alpha-chess-ui .review-footer button {
+  cursor:pointer;
+}
+.alpha-chess-ui .review-icon-plain[aria-pressed="false"] {
+  opacity:.5;
+}
+.alpha-chess-ui .review-action:disabled, .alpha-chess-ui .review-next:disabled {
+  opacity:.55;
+  cursor:not-allowed;
+}
+.alpha-chess-ui .review-search {
+  width:100%;
+  border:1px solid #4a4a45;
+  border-radius:6px;
+  background:#161614;
+  color:#f5f5f1;
+  padding:8px 10px;
+  font:inherit;
+  font-size:12px;
+}
+.alpha-chess-ui .review-search[hidden], .alpha-chess-ui .review-info[hidden] {
+  display:none;
+}
+.alpha-chess-ui .review-info {
+  padding:9px 10px;
+  border:1px solid #4a4a44;
+  border-radius:7px;
+  background:#282824;
+  color:#e9e9e4;
+  font-size:11px;
+}
+.alpha-chess-ui .review-info strong {
+  display:block;
+  color:#a7d17f;
+  font-size:12px;
+  margin-bottom:5px;
+}
+.alpha-chess-ui .review-info ul {
+  margin:0;
+  padding-left:18px;
+  display:grid;
+  gap:4px;
+}
+.alpha-chess-ui .review-info-close {
+  margin-top:8px;
+  border:1px solid #4a4a44;
+  border-radius:5px;
+  background:#343430;
+  color:#eee;
+  padding:5px 9px;
+  font-size:10px;
+}
+.alpha-chess-ui .review-heart.is-favorite {
+  color:#ff6d8d!important;
+}
+.alpha-chess-ui .review-link {
+  cursor:pointer;
+}
+.alpha-chess-ui .review-footer button {
+  cursor:pointer;
+}
+.alpha-chess-ui .review-icon-plain[aria-pressed="false"] {
+  opacity:.5;
+}
+.alpha-chess-ui .review-action:disabled, .alpha-chess-ui .review-next:disabled {
+  opacity:.55;
+  cursor:not-allowed;
+}
+.alpha-chess-ui .coach-avatar-wrap {
+  position:relative;
+  width:76px;
+  height:88px;
+  display:flex;
+  align-items:flex-end;
+  justify-content:center;
+}
+.alpha-chess-ui .coach-avatar-wrap .coach-avatar {
+  border:0;
+  padding:0;
+  background:transparent;
+  cursor:pointer;
+}
+.alpha-chess-ui .coach-avatar-wrap .coach-avatar:focus-visible {
+  outline:2px solid #6eb44b;
+  outline-offset:2px;
+  border-radius:8px;
+}
+.alpha-chess-ui .coach-avatar-picker {
+  position:absolute;
+  z-index:50;
+  left:0;
+  top:calc(100% + 8px);
+  width:min(270px,calc(100vw - 48px));
+  padding:9px;
+  background:#252523;
+  border:1px solid #55554f;
+  border-radius:10px;
+  box-shadow:0 8px 28px #0009;
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:6px;
+}
+.alpha-chess-ui .coach-avatar-picker[hidden] {
+  display:none;
+}
+.alpha-chess-ui .coach-avatar-option {
+  display:flex;
+  align-items:center;
+  gap:7px;
+  min-width:0;
+  padding:5px;
+  border:1px solid #454540;
+  border-radius:7px;
+  background:#30302c;
+  color:#f2f2ee;
+  text-align:left;
+  cursor:pointer;
+  font-family:inherit;
+  font-size:11px;
+  font-weight:600;
+}
+.alpha-chess-ui .coach-avatar-option:hover, .alpha-chess-ui .coach-avatar-option[aria-checked="true"] {
+  border-color:#80bd59;
+  background:#3b4634;
+}
+.alpha-chess-ui .coach-avatar-option img {
+  width:35px;
+  height:42px;
+  object-fit:contain;
+  background:#f3f2ed;
+  border-radius:5px;
+}
+.alpha-chess-ui .coach-avatar-wrap .coach-portrait {
+  width:76px;
+  height:88px;
+}
+
+/* Correctif : rangée « Jouer Noirs / Inverser / Rejouer » du panneau IA — pas de débordement du panneau. */
+.alpha-chess-ui .solo-actions { flex-wrap: wrap; }
+.alpha-chess-ui .solo-actions .btn { flex: 1 1 0; min-width: 0; white-space: normal; padding-left: 6px; padding-right: 6px; }
