@@ -146,6 +146,13 @@
       .anl-bar-tag { left: auto; right: 6px; bottom: 0; top: 0; line-height: 16px; text-align: right; }
     }
     @media (min-width: 601px) { .anl-bar-fill { height: var(--pct, 50%); } }
+    /* Barre basse alignée sur l'échiquier : même colonne, décalée de la barre d'évaluation (22 px + 10 px). */
+    .anl-stage { flex-wrap: wrap; }
+    .anl-stage .anl-bottombar { flex: 0 0 auto; box-sizing: border-box; width: calc(100% - 32px); margin: 10px auto 0 32px; }
+    @media (max-width: 600px) {
+      .anl-stage { display: contents; }
+      .anl-stage .anl-bottombar { width: 100%; margin-left: 0; }
+    }
     .anl-tabs { display: flex; gap: 6px; margin: 0 0 12px; padding: 4px; background: #000000; border: 1px solid #424242; border-radius: 12px; }
     .anl-tab { flex: 1; min-height: 44px; background: none; border: 0; border-radius: 9px; color: #F7FBFF; font: inherit; font-weight: 600; cursor: pointer; }
     .anl-tab.is-on { background: #FFC14F; color: #000000; }
@@ -524,7 +531,7 @@
         <div class="game-layout">
           <div class="board-side">
             <div class="player-bar"><span class="player-info"><span class="player-name" id="anl-players">Position libre</span></span></div>
-            <div class="board-stage">
+            <div class="board-stage anl-stage">
               <div class="anl-row">
                 <div class="anl-bar" title="Barre d'évaluation (Blancs en bas)">
                   <div id="anl-bar-fill" class="anl-bar-fill"></div>
@@ -534,16 +541,16 @@
                   <div id="anl-board" class="board"></div>
                 </div>
               </div>
+              <nav class="anl-bottombar" aria-label="Navigation d’analyse">
+                <button type="button" class="anl-bb" id="anl-options-toggle" aria-expanded="false" aria-controls="anl-options"><span class="anl-bb-ico" aria-hidden="true">⚙</span><small>Options</small></button>
+                <button type="button" class="anl-bb" id="anl-coups-toggle"><span class="anl-bb-ico" aria-hidden="true">☰</span><small>Coups</small></button>
+                <button type="button" class="anl-bb anl-bb-central" id="anl-central" aria-pressed="true"><span class="anl-bb-ico" aria-hidden="true">★</span><small>Moteur</small></button>
+                <button type="button" class="anl-bb" id="anl-prev" title="Coup précédent (←)"><span class="anl-bb-ico" aria-hidden="true">‹</span><small>Précédent</small></button>
+                <button type="button" class="anl-bb" id="anl-next" title="Coup suivant (→)"><span class="anl-bb-ico" aria-hidden="true">›</span><small>Suivant</small></button>
+              </nav>
             </div>
             <p id="anl-opening" class="anl-opening"></p>
             <p class="anl-pos"><span id="anl-counter" class="muted">0 / 0</span></p>
-            <nav class="anl-bottombar" aria-label="Navigation d’analyse">
-              <button type="button" class="anl-bb" id="anl-options-toggle" aria-expanded="false" aria-controls="anl-options"><span class="anl-bb-ico" aria-hidden="true">⚙</span><small>Options</small></button>
-              <button type="button" class="anl-bb" id="anl-coups-toggle"><span class="anl-bb-ico" aria-hidden="true">☰</span><small>Coups</small></button>
-              <button type="button" class="anl-bb anl-bb-central" id="anl-central" aria-pressed="true"><span class="anl-bb-ico" aria-hidden="true">★</span><small>Moteur</small></button>
-              <button type="button" class="anl-bb" id="anl-prev" title="Coup précédent (←)"><span class="anl-bb-ico" aria-hidden="true">‹</span><small>Précédent</small></button>
-              <button type="button" class="anl-bb" id="anl-next" title="Coup suivant (→)"><span class="anl-bb-ico" aria-hidden="true">›</span><small>Suivant</small></button>
-            </nav>
             <section id="anl-options" class="anl-drawer" aria-label="Assistance d’analyse" hidden>
               <div class="anl-drawer-head"><strong>Assistance</strong><button type="button" class="anl-tool" id="anl-options-close" aria-label="Fermer">×</button></div>
               <label class="anl-opt"><span>Sons</span><input type="checkbox" id="anl-opt-sound" /></label>

@@ -3002,13 +3002,42 @@ function anlSetTab(t) {
   }
   if (t === "bilan") anlRenderBilan();
 }
+// Nombre de positions (départ compris) dont l'évaluation Stockfish est en cache.
+// Source unique du compteur : Bilan et graphique l'utilisent.
+function anlEvalCount() {
+  let c = 0;
+  for (let i = 0; i <= anl.line.length; i++) {
+    if (sfEngine.cache.get(sfKey(anlFenAt(i), anl.depth, 1))) c++;
+  }
+  return c;
+}
+// Barre basse calée sur l'échiquier mesuré (bord gauche et largeur), en desktop.
+// Sur mobile, la barre reste pleine largeur et collante (règles CSS).
+function anlAlignBottomBar() {
+  const nav = document.querySelector(".anl-bottombar");
+  const board = $("anl-board");
+  if (!nav || !board) return;
+  if (window.matchMedia("(max-width: 600px)").matches || board.getBoundingClientRect().width === 0) {
+    nav.style.marginLeft = "";
+    nav.style.width = "";
+    return;
+  }
+  // Décalage mesuré depuis la position réelle de la barre (marge remise à zéro d'abord).
+  nav.style.marginLeft = "0px";
+  const br = board.getBoundingClientRect();
+  const navLeft = nav.getBoundingClientRect().left;
+  nav.style.marginLeft = `${Math.round(br.left - navLeft)}px`;
+  nav.style.width = `${Math.round(br.width)}px`;
+}
+window.addEventListener("resize", () => anlAlignBottomBar());
+
 function anlRenderBilan() {
   const h = anl.headers || {};
   const res = h.Result && h.Result !== "*" ? h.Result : "—";
   $("anl-bilan-players").textContent = h.White || h.Black ? `${h.White || "?"} — ${h.Black || "?"}` : "Position libre";
   $("anl-bilan-result").textContent = res;
   $("anl-bilan-moves").textContent = String(Math.ceil(anl.line.length / 2));
-  $("anl-bilan-graded").textContent = `${anlGradedCount()} / ${anl.line.length}`;
+  $("anl-bilan-graded").textContent = `${anlEvalCount()} / ${anl.line.length + 1}`;
   $("anl-bilan-empty").hidden = anl.line.length > 0;
   $("anl-bilan-run").disabled = anl.line.length === 0;
 }
@@ -3027,6 +3056,7 @@ function anlRefresh() {
   anlUpdateEval();
   if (typeof anlRenderExtras === "function") anlRenderExtras();
   if (anlTab === "bilan") anlRenderBilan();
+  anlAlignBottomBar();
 }
 
 // ---------- graphe d'évaluation : uniquement des scores Stockfish calculés ----------
@@ -3052,7 +3082,8 @@ function anlRenderChart() {
   cur.setAttribute("x1", x(anl.ply).toFixed(1));
   cur.setAttribute("x2", x(anl.ply).toFixed(1));
   $("anl-chart-empty").hidden = count > 0;
-  $("anl-chart-count").textContent = n ? `${count} / ${n + 1} positions calculées` : "";
+  $("anl-chart-count").textContent = "";
+  if (anlTab === "bilan") anlRenderBilan();
 }
 
 // ---------- mode entraîneur ----------
